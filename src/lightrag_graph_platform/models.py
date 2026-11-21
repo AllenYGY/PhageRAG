@@ -484,6 +484,15 @@ class QuerySubgraphEdge(BaseModel):
     graph_version: str
 
 
+class QuerySubgraphProfile(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    phases: list[SearchPhaseProfile]
+    total_server_ms: float = Field(ge=0.0)
+    graph_version: str
+    search_profile: SearchProfile | None = None
+
+
 class QuerySubgraphResponse(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -498,6 +507,9 @@ class QuerySubgraphResponse(BaseModel):
     node_limit: int
     edge_limit: int
     max_hops: int
+    profile: QuerySubgraphProfile | None = Field(
+        default=None, exclude_if=lambda profile: profile is None
+    )
 
 
 class ComponentSummary(BaseModel):

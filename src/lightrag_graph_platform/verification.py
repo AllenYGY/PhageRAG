@@ -16,12 +16,10 @@ from uuid import uuid4
 
 from lightrag_graph_platform.graph_store import GraphStore
 from lightrag_graph_platform.io import read_json, sha256_file, write_json_atomic
-from lightrag_graph_platform.ledger import Ledger
+from lightrag_graph_platform.ledger import Ledger, duckdb_resource_settings
 from lightrag_graph_platform.models import GraphCounts, SnapshotManifest
 
 BATCH_SIZE = 1_000
-DUCKDB_MEMORY_LIMIT = "2GiB"
-DUCKDB_THREADS = 2
 
 
 async def verify_graph(
@@ -36,6 +34,7 @@ async def verify_graph(
     expected_nodes: int | None = None,
     expected_edges: int | None = None,
 ) -> tuple[GraphCounts, dict[str, Any]]:
+    duckdb_memory_limit, duckdb_threads = duckdb_resource_settings()
     # Unique directories avoid competing read-only runs overwriting each other's report.
     run = workspace / f"{datetime.now(UTC):%Y%m%dT%H%M%S}-{uuid4().hex[:12]}"
     run.mkdir(parents=True, mode=0o700)
@@ -48,8 +47,8 @@ async def verify_graph(
         "per_record_graph_version_checked": import_version,
         "batch_size": BATCH_SIZE,
         "concurrency": 1,
-        "duckdb_threads": DUCKDB_THREADS,
-        "duckdb_memory_limit": DUCKDB_MEMORY_LIMIT,
+        "duckdb_threads": duckdb_threads,
+        "duckdb_memory_limit": duckdb_memory_limit,
         "report_path": str(report_path),
         "progress_path": str(run / "progress.jsonl"),
         "mismatches_path": str(run / "mismatches.jsonl"),
@@ -62,8 +61,9 @@ async def verify_graph(
             name: sha256_file(Path(__file__).with_name(name))
             for name in ("verification.py", "ledger.py", "graph_store.py", "cli.py")
         }
-        ledger.connection.execute(f"SET memory_limit = '{DUCKDB_MEMORY_LIMIT}'")
-        ledger.connection.execute(f"SET threads = {DUCKDB_THREADS}")
+        ledger.connection.execute(f"SET memory_limit = '{duckdb_memory_limit}'")
+        ledger.connection.execute(f"SET threads = {duckdb_threads}")
+        ledger.connection.execute("SET preserve_insertion_order = false")
         ledger.connection.execute("SET temp_directory = ?", [str(run / "duckdb-tmp")])
         counts = ledger.current_counts(dataset)
         report["ledger_counts"] = counts.model_dump()

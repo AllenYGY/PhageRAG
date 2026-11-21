@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 from collections import deque
 from typing import Literal, Protocol
 from urllib.parse import quote
@@ -11,8 +12,11 @@ from lightrag_graph_platform.models import (
     NeighborSummary,
     QuerySubgraphEdge,
     QuerySubgraphNode,
+    QuerySubgraphProfile,
     QuerySubgraphResponse,
     SearchPage,
+    SearchPhaseProfile,
+    SearchProfile,
     SearchResult,
 )
 
@@ -24,6 +28,8 @@ class QueryGraphStore(Protocol):
         *,
         limit: int,
         include_alias: bool = True,
+        profile: bool = False,
+        connected_only: bool = False,
     ) -> SearchPage: ...
 
     async def neighbors(
@@ -55,6 +61,45 @@ class QuerySubgraphError(ValueError):
 TruncationReason = Literal["seed_limit", "node_limit", "edge_limit", "neighbor_page"]
 
 
+class _SubgraphProfiler:
+    def __init__(self, enabled: bool) -> None:
+        self.enabled = enabled
+        self.started = time.perf_counter()
+        self.phases: list[SearchPhaseProfile] = []
+
+    def record(
+        self,
+        name: str,
+        started: float,
+        *,
+        record_count: int,
+    ) -> None:
+        if not self.enabled:
+            return
+        self.phases.append(
+            SearchPhaseProfile(
+                name=name,
+                duration_ms=round((time.perf_counter() - started) * 1000, 3),
+                record_count=record_count,
+                status="attempted",
+            )
+        )
+
+    def finish(
+        self,
+        graph_version: str,
+        search_profile: SearchProfile | None,
+    ) -> QuerySubgraphProfile | None:
+        if not self.enabled:
+            return None
+        return QuerySubgraphProfile(
+            phases=self.phases,
+            total_server_ms=round((time.perf_counter() - self.started) * 1000, 3),
+            graph_version=graph_version,
+            search_profile=search_profile,
+        )
+
+
 async def build_query_subgraph(
     store: QueryGraphStore,
     query: str,
@@ -63,6 +108,7 @@ async def build_query_subgraph(
     edge_limit: int = 100,
     max_hops: int = 2,
     include_alias: bool = True,
+    profile: bool = False,
 ) -> QuerySubgraphResponse:
     query = query.strip()
     if not query:
@@ -74,13 +120,20 @@ async def build_query_subgraph(
     if not 1 <= max_hops <= 2:
         raise QuerySubgraphError("max_hops must be between 1 and 2")
 
+    profiler = _SubgraphProfiler(profile)
+    phase_started = time.perf_counter()
     seeds = await store.search(
         query,
         limit=min(node_limit, 10),
         include_alias=include_alias,
+        profile=profile,
+        connected_only=True,
     )
+    profiler.record("search", phase_started, record_count=len(seeds.items))
     graph_version = seeds.graph_version
+    phase_started = time.perf_counter()
     seed_results = _select_seed_results(seeds.items, node_limit=node_limit)
+    profiler.record("seed_selection", phase_started, record_count=len(seed_results))
     nodes: list[QuerySubgraphNode] = []
     edges: list[QuerySubgraphEdge] = []
     seen_nodes: set[str] = set()
@@ -112,6 +165,7 @@ async def build_query_subgraph(
             0,
             node_limit - len(nodes) - (len(layer) - 1 if hop == 0 else 0),
         )
+        phase_started = time.perf_counter()
         pages = await store.neighbors_many(
             layer,
             limit=min(50, max(1, edge_limit - len(edges))),
@@ -119,6 +173,11 @@ async def build_query_subgraph(
             query_text=query,
             known_ids=list(seen_nodes),
             allow_new_nodes=batch_new_node_budget > 0,
+        )
+        profiler.record(
+            f"neighbors_hop_{hop}",
+            phase_started,
+            record_count=len(pages),
         )
         if len(pages) != len(layer):
             raise QuerySubgraphError("neighbor batch returned an unexpected page count")
@@ -183,6 +242,7 @@ async def build_query_subgraph(
         node_limit=node_limit,
         edge_limit=edge_limit,
         max_hops=max_hops,
+        profile=profiler.finish(graph_version, seeds.profile),
     )
 
 

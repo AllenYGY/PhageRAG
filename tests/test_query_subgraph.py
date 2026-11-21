@@ -18,6 +18,7 @@ class GraphFixture:
     def __init__(self) -> None:
         self.graph_version = "v1"
         self.last_include_alias = True
+        self.last_connected_only = False
         self.batch_calls = 0
 
     async def search(
@@ -26,8 +27,11 @@ class GraphFixture:
         *,
         limit: int,
         include_alias: bool = True,
+        profile: bool = False,
+        connected_only: bool = False,
     ) -> SearchPage:
         self.last_include_alias = include_alias
+        self.last_connected_only = connected_only
         return SearchPage(
             items=[
                 SearchResult(
@@ -127,8 +131,10 @@ class TopicFixture(GraphFixture):
         *,
         limit: int,
         include_alias: bool = True,
+        profile: bool = False,
+        connected_only: bool = False,
     ) -> SearchPage:
-        _ = include_alias
+        _ = include_alias, profile, connected_only
         return SearchPage(
             items=[
                 SearchResult(
@@ -347,7 +353,8 @@ def test_query_subgraph_aborts_if_a_seed_disappears_during_expansion() -> None:
 
 
 def test_query_subgraph_api_rejects_empty_or_unbounded_queries() -> None:
-    app = create_app(Settings(), graph_store=cast(Any, GraphFixture()))
+    graph = GraphFixture()
+    app = create_app(Settings(), graph_store=cast(Any, graph))
     with TestClient(app) as client:
         assert client.get("/api/query-subgraph?q=").status_code == 422
         assert client.get(
@@ -359,6 +366,30 @@ def test_query_subgraph_api_rejects_empty_or_unbounded_queries() -> None:
     assert payload["graph_version"] == "v1"
     assert len(payload["nodes"]) == 3
     assert len(payload["edges"]) == 2
+    assert graph.last_connected_only
+
+
+def test_query_subgraph_api_returns_optional_stage_profile() -> None:
+    app = create_app(Settings(), graph_store=cast(Any, GraphFixture()))
+    with TestClient(app) as client:
+        response = client.get(
+            "/api/query-subgraph"
+            "?q=phage&node_limit=3&edge_limit=2&max_hops=1&profile=true"
+        )
+        default_response = client.get(
+            "/api/query-subgraph?q=phage&node_limit=3&edge_limit=2&max_hops=1"
+        )
+
+    assert response.status_code == 200
+    profile = response.json()["profile"]
+    assert profile["total_server_ms"] >= 0
+    assert [phase["name"] for phase in profile["phases"]] == [
+        "search",
+        "seed_selection",
+        "neighbors_hop_0",
+    ]
+    assert default_response.status_code == 200
+    assert "profile" not in default_response.json()
 
 
 def test_query_subgraph_disables_aliases_when_projection_is_uncertain(

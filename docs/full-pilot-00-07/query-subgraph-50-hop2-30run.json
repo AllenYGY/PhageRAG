@@ -1,0 +1,1129 @@
+{
+  "generated_at": "2026-11-21T13:29:18.699259+00:00",
+  "transport": "local SSH tunnel to isolated full-pilot service (127.0.0.1:19681)",
+  "base_url": "http://127.0.0.1:19681",
+  "query": {
+    "q": "CRISPR",
+    "node_limit": 50,
+    "edge_limit": 100,
+    "max_hops": 2
+  },
+  "methodology": "Four sequential warmups on one persistent HTTP connection, then 30 sequential identical requests. End-to-end latency measures the request through receipt of the complete response body. JSON decoding and validation follow timing. Percentiles are nearest-rank.",
+  "warmups": [
+    {
+      "run": 0,
+      "index": 1,
+      "status": 200,
+      "elapsed_ms": 2479.24,
+      "body_bytes": 55149,
+      "graph_version": "full-pilot-00-07-v1",
+      "nodes": 50,
+      "edges": 57,
+      "degree_zero_nodes": 0,
+      "missing_edge_endpoints": 0,
+      "node_limit": 50,
+      "edge_limit": 100,
+      "max_hops": 2,
+      "truncation_reasons": [
+        "neighbor_page",
+        "node_limit",
+        "seed_limit"
+      ],
+      "profile": null
+    },
+    {
+      "run": 0,
+      "index": 2,
+      "status": 200,
+      "elapsed_ms": 553.6,
+      "body_bytes": 55149,
+      "graph_version": "full-pilot-00-07-v1",
+      "nodes": 50,
+      "edges": 57,
+      "degree_zero_nodes": 0,
+      "missing_edge_endpoints": 0,
+      "node_limit": 50,
+      "edge_limit": 100,
+      "max_hops": 2,
+      "truncation_reasons": [
+        "neighbor_page",
+        "node_limit",
+        "seed_limit"
+      ],
+      "profile": null
+    },
+    {
+      "run": 0,
+      "index": 3,
+      "status": 200,
+      "elapsed_ms": 438.537,
+      "body_bytes": 55149,
+      "graph_version": "full-pilot-00-07-v1",
+      "nodes": 50,
+      "edges": 57,
+      "degree_zero_nodes": 0,
+      "missing_edge_endpoints": 0,
+      "node_limit": 50,
+      "edge_limit": 100,
+      "max_hops": 2,
+      "truncation_reasons": [
+        "neighbor_page",
+        "node_limit",
+        "seed_limit"
+      ],
+      "profile": null
+    },
+    {
+      "run": 0,
+      "index": 4,
+      "status": 200,
+      "elapsed_ms": 413.841,
+      "body_bytes": 55149,
+      "graph_version": "full-pilot-00-07-v1",
+      "nodes": 50,
+      "edges": 57,
+      "degree_zero_nodes": 0,
+      "missing_edge_endpoints": 0,
+      "node_limit": 50,
+      "edge_limit": 100,
+      "max_hops": 2,
+      "truncation_reasons": [
+        "neighbor_page",
+        "node_limit",
+        "seed_limit"
+      ],
+      "profile": null
+    }
+  ],
+  "samples": [
+    {
+      "run": 1,
+      "index": 1,
+      "status": 200,
+      "elapsed_ms": 390.864,
+      "body_bytes": 55149,
+      "graph_version": "full-pilot-00-07-v1",
+      "nodes": 50,
+      "edges": 57,
+      "degree_zero_nodes": 0,
+      "missing_edge_endpoints": 0,
+      "node_limit": 50,
+      "edge_limit": 100,
+      "max_hops": 2,
+      "truncation_reasons": [
+        "neighbor_page",
+        "node_limit",
+        "seed_limit"
+      ],
+      "profile": null
+    },
+    {
+      "run": 2,
+      "index": 2,
+      "status": 200,
+      "elapsed_ms": 447.859,
+      "body_bytes": 55149,
+      "graph_version": "full-pilot-00-07-v1",
+      "nodes": 50,
+      "edges": 57,
+      "degree_zero_nodes": 0,
+      "missing_edge_endpoints": 0,
+      "node_limit": 50,
+      "edge_limit": 100,
+      "max_hops": 2,
+      "truncation_reasons": [
+        "neighbor_page",
+        "node_limit",
+        "seed_limit"
+      ],
+      "profile": null
+    },
+    {
+      "run": 3,
+      "index": 3,
+      "status": 200,
+      "elapsed_ms": 406.205,
+      "body_bytes": 55149,
+      "graph_version": "full-pilot-00-07-v1",
+      "nodes": 50,
+      "edges": 57,
+      "degree_zero_nodes": 0,
+      "missing_edge_endpoints": 0,
+      "node_limit": 50,
+      "edge_limit": 100,
+      "max_hops": 2,
+      "truncation_reasons": [
+        "neighbor_page",
+        "node_limit",
+        "seed_limit"
+      ],
+      "profile": null
+    },
+    {
+      "run": 4,
+      "index": 4,
+      "status": 200,
+      "elapsed_ms": 444.864,
+      "body_bytes": 55149,
+      "graph_version": "full-pilot-00-07-v1",
+      "nodes": 50,
+      "edges": 57,
+      "degree_zero_nodes": 0,
+      "missing_edge_endpoints": 0,
+      "node_limit": 50,
+      "edge_limit": 100,
+      "max_hops": 2,
+      "truncation_reasons": [
+        "neighbor_page",
+        "node_limit",
+        "seed_limit"
+      ],
+      "profile": null
+    },
+    {
+      "run": 5,
+      "index": 5,
+      "status": 200,
+      "elapsed_ms": 412.795,
+      "body_bytes": 55149,
+      "graph_version": "full-pilot-00-07-v1",
+      "nodes": 50,
+      "edges": 57,
+      "degree_zero_nodes": 0,
+      "missing_edge_endpoints": 0,
+      "node_limit": 50,
+      "edge_limit": 100,
+      "max_hops": 2,
+      "truncation_reasons": [
+        "neighbor_page",
+        "node_limit",
+        "seed_limit"
+      ],
+      "profile": null
+    },
+    {
+      "run": 6,
+      "index": 6,
+      "status": 200,
+      "elapsed_ms": 391.525,
+      "body_bytes": 55149,
+      "graph_version": "full-pilot-00-07-v1",
+      "nodes": 50,
+      "edges": 57,
+      "degree_zero_nodes": 0,
+      "missing_edge_endpoints": 0,
+      "node_limit": 50,
+      "edge_limit": 100,
+      "max_hops": 2,
+      "truncation_reasons": [
+        "neighbor_page",
+        "node_limit",
+        "seed_limit"
+      ],
+      "profile": null
+    },
+    {
+      "run": 7,
+      "index": 7,
+      "status": 200,
+      "elapsed_ms": 533.487,
+      "body_bytes": 55149,
+      "graph_version": "full-pilot-00-07-v1",
+      "nodes": 50,
+      "edges": 57,
+      "degree_zero_nodes": 0,
+      "missing_edge_endpoints": 0,
+      "node_limit": 50,
+      "edge_limit": 100,
+      "max_hops": 2,
+      "truncation_reasons": [
+        "neighbor_page",
+        "node_limit",
+        "seed_limit"
+      ],
+      "profile": null
+    },
+    {
+      "run": 8,
+      "index": 8,
+      "status": 200,
+      "elapsed_ms": 465.886,
+      "body_bytes": 55149,
+      "graph_version": "full-pilot-00-07-v1",
+      "nodes": 50,
+      "edges": 57,
+      "degree_zero_nodes": 0,
+      "missing_edge_endpoints": 0,
+      "node_limit": 50,
+      "edge_limit": 100,
+      "max_hops": 2,
+      "truncation_reasons": [
+        "neighbor_page",
+        "node_limit",
+        "seed_limit"
+      ],
+      "profile": null
+    },
+    {
+      "run": 9,
+      "index": 9,
+      "status": 200,
+      "elapsed_ms": 497.043,
+      "body_bytes": 55149,
+      "graph_version": "full-pilot-00-07-v1",
+      "nodes": 50,
+      "edges": 57,
+      "degree_zero_nodes": 0,
+      "missing_edge_endpoints": 0,
+      "node_limit": 50,
+      "edge_limit": 100,
+      "max_hops": 2,
+      "truncation_reasons": [
+        "neighbor_page",
+        "node_limit",
+        "seed_limit"
+      ],
+      "profile": null
+    },
+    {
+      "run": 10,
+      "index": 10,
+      "status": 200,
+      "elapsed_ms": 395.407,
+      "body_bytes": 55149,
+      "graph_version": "full-pilot-00-07-v1",
+      "nodes": 50,
+      "edges": 57,
+      "degree_zero_nodes": 0,
+      "missing_edge_endpoints": 0,
+      "node_limit": 50,
+      "edge_limit": 100,
+      "max_hops": 2,
+      "truncation_reasons": [
+        "neighbor_page",
+        "node_limit",
+        "seed_limit"
+      ],
+      "profile": null
+    },
+    {
+      "run": 11,
+      "index": 11,
+      "status": 200,
+      "elapsed_ms": 524.462,
+      "body_bytes": 55149,
+      "graph_version": "full-pilot-00-07-v1",
+      "nodes": 50,
+      "edges": 57,
+      "degree_zero_nodes": 0,
+      "missing_edge_endpoints": 0,
+      "node_limit": 50,
+      "edge_limit": 100,
+      "max_hops": 2,
+      "truncation_reasons": [
+        "neighbor_page",
+        "node_limit",
+        "seed_limit"
+      ],
+      "profile": null
+    },
+    {
+      "run": 12,
+      "index": 12,
+      "status": 200,
+      "elapsed_ms": 402.997,
+      "body_bytes": 55149,
+      "graph_version": "full-pilot-00-07-v1",
+      "nodes": 50,
+      "edges": 57,
+      "degree_zero_nodes": 0,
+      "missing_edge_endpoints": 0,
+      "node_limit": 50,
+      "edge_limit": 100,
+      "max_hops": 2,
+      "truncation_reasons": [
+        "neighbor_page",
+        "node_limit",
+        "seed_limit"
+      ],
+      "profile": null
+    },
+    {
+      "run": 13,
+      "index": 13,
+      "status": 200,
+      "elapsed_ms": 410.514,
+      "body_bytes": 55149,
+      "graph_version": "full-pilot-00-07-v1",
+      "nodes": 50,
+      "edges": 57,
+      "degree_zero_nodes": 0,
+      "missing_edge_endpoints": 0,
+      "node_limit": 50,
+      "edge_limit": 100,
+      "max_hops": 2,
+      "truncation_reasons": [
+        "neighbor_page",
+        "node_limit",
+        "seed_limit"
+      ],
+      "profile": null
+    },
+    {
+      "run": 14,
+      "index": 14,
+      "status": 200,
+      "elapsed_ms": 346.254,
+      "body_bytes": 55149,
+      "graph_version": "full-pilot-00-07-v1",
+      "nodes": 50,
+      "edges": 57,
+      "degree_zero_nodes": 0,
+      "missing_edge_endpoints": 0,
+      "node_limit": 50,
+      "edge_limit": 100,
+      "max_hops": 2,
+      "truncation_reasons": [
+        "neighbor_page",
+        "node_limit",
+        "seed_limit"
+      ],
+      "profile": null
+    },
+    {
+      "run": 15,
+      "index": 15,
+      "status": 200,
+      "elapsed_ms": 383.042,
+      "body_bytes": 55149,
+      "graph_version": "full-pilot-00-07-v1",
+      "nodes": 50,
+      "edges": 57,
+      "degree_zero_nodes": 0,
+      "missing_edge_endpoints": 0,
+      "node_limit": 50,
+      "edge_limit": 100,
+      "max_hops": 2,
+      "truncation_reasons": [
+        "neighbor_page",
+        "node_limit",
+        "seed_limit"
+      ],
+      "profile": null
+    },
+    {
+      "run": 16,
+      "index": 16,
+      "status": 200,
+      "elapsed_ms": 405.729,
+      "body_bytes": 55149,
+      "graph_version": "full-pilot-00-07-v1",
+      "nodes": 50,
+      "edges": 57,
+      "degree_zero_nodes": 0,
+      "missing_edge_endpoints": 0,
+      "node_limit": 50,
+      "edge_limit": 100,
+      "max_hops": 2,
+      "truncation_reasons": [
+        "neighbor_page",
+        "node_limit",
+        "seed_limit"
+      ],
+      "profile": null
+    },
+    {
+      "run": 17,
+      "index": 17,
+      "status": 200,
+      "elapsed_ms": 420.029,
+      "body_bytes": 55149,
+      "graph_version": "full-pilot-00-07-v1",
+      "nodes": 50,
+      "edges": 57,
+      "degree_zero_nodes": 0,
+      "missing_edge_endpoints": 0,
+      "node_limit": 50,
+      "edge_limit": 100,
+      "max_hops": 2,
+      "truncation_reasons": [
+        "neighbor_page",
+        "node_limit",
+        "seed_limit"
+      ],
+      "profile": null
+    },
+    {
+      "run": 18,
+      "index": 18,
+      "status": 200,
+      "elapsed_ms": 384.552,
+      "body_bytes": 55149,
+      "graph_version": "full-pilot-00-07-v1",
+      "nodes": 50,
+      "edges": 57,
+      "degree_zero_nodes": 0,
+      "missing_edge_endpoints": 0,
+      "node_limit": 50,
+      "edge_limit": 100,
+      "max_hops": 2,
+      "truncation_reasons": [
+        "neighbor_page",
+        "node_limit",
+        "seed_limit"
+      ],
+      "profile": null
+    },
+    {
+      "run": 19,
+      "index": 19,
+      "status": 200,
+      "elapsed_ms": 383.392,
+      "body_bytes": 55149,
+      "graph_version": "full-pilot-00-07-v1",
+      "nodes": 50,
+      "edges": 57,
+      "degree_zero_nodes": 0,
+      "missing_edge_endpoints": 0,
+      "node_limit": 50,
+      "edge_limit": 100,
+      "max_hops": 2,
+      "truncation_reasons": [
+        "neighbor_page",
+        "node_limit",
+        "seed_limit"
+      ],
+      "profile": null
+    },
+    {
+      "run": 20,
+      "index": 20,
+      "status": 200,
+      "elapsed_ms": 447.554,
+      "body_bytes": 55149,
+      "graph_version": "full-pilot-00-07-v1",
+      "nodes": 50,
+      "edges": 57,
+      "degree_zero_nodes": 0,
+      "missing_edge_endpoints": 0,
+      "node_limit": 50,
+      "edge_limit": 100,
+      "max_hops": 2,
+      "truncation_reasons": [
+        "neighbor_page",
+        "node_limit",
+        "seed_limit"
+      ],
+      "profile": null
+    },
+    {
+      "run": 21,
+      "index": 21,
+      "status": 200,
+      "elapsed_ms": 496.345,
+      "body_bytes": 55149,
+      "graph_version": "full-pilot-00-07-v1",
+      "nodes": 50,
+      "edges": 57,
+      "degree_zero_nodes": 0,
+      "missing_edge_endpoints": 0,
+      "node_limit": 50,
+      "edge_limit": 100,
+      "max_hops": 2,
+      "truncation_reasons": [
+        "neighbor_page",
+        "node_limit",
+        "seed_limit"
+      ],
+      "profile": null
+    },
+    {
+      "run": 22,
+      "index": 22,
+      "status": 200,
+      "elapsed_ms": 446.786,
+      "body_bytes": 55149,
+      "graph_version": "full-pilot-00-07-v1",
+      "nodes": 50,
+      "edges": 57,
+      "degree_zero_nodes": 0,
+      "missing_edge_endpoints": 0,
+      "node_limit": 50,
+      "edge_limit": 100,
+      "max_hops": 2,
+      "truncation_reasons": [
+        "neighbor_page",
+        "node_limit",
+        "seed_limit"
+      ],
+      "profile": null
+    },
+    {
+      "run": 23,
+      "index": 23,
+      "status": 200,
+      "elapsed_ms": 422.133,
+      "body_bytes": 55149,
+      "graph_version": "full-pilot-00-07-v1",
+      "nodes": 50,
+      "edges": 57,
+      "degree_zero_nodes": 0,
+      "missing_edge_endpoints": 0,
+      "node_limit": 50,
+      "edge_limit": 100,
+      "max_hops": 2,
+      "truncation_reasons": [
+        "neighbor_page",
+        "node_limit",
+        "seed_limit"
+      ],
+      "profile": null
+    },
+    {
+      "run": 24,
+      "index": 24,
+      "status": 200,
+      "elapsed_ms": 378.114,
+      "body_bytes": 55149,
+      "graph_version": "full-pilot-00-07-v1",
+      "nodes": 50,
+      "edges": 57,
+      "degree_zero_nodes": 0,
+      "missing_edge_endpoints": 0,
+      "node_limit": 50,
+      "edge_limit": 100,
+      "max_hops": 2,
+      "truncation_reasons": [
+        "neighbor_page",
+        "node_limit",
+        "seed_limit"
+      ],
+      "profile": null
+    },
+    {
+      "run": 25,
+      "index": 25,
+      "status": 200,
+      "elapsed_ms": 387.792,
+      "body_bytes": 55149,
+      "graph_version": "full-pilot-00-07-v1",
+      "nodes": 50,
+      "edges": 57,
+      "degree_zero_nodes": 0,
+      "missing_edge_endpoints": 0,
+      "node_limit": 50,
+      "edge_limit": 100,
+      "max_hops": 2,
+      "truncation_reasons": [
+        "neighbor_page",
+        "node_limit",
+        "seed_limit"
+      ],
+      "profile": null
+    },
+    {
+      "run": 26,
+      "index": 26,
+      "status": 200,
+      "elapsed_ms": 382.778,
+      "body_bytes": 55149,
+      "graph_version": "full-pilot-00-07-v1",
+      "nodes": 50,
+      "edges": 57,
+      "degree_zero_nodes": 0,
+      "missing_edge_endpoints": 0,
+      "node_limit": 50,
+      "edge_limit": 100,
+      "max_hops": 2,
+      "truncation_reasons": [
+        "neighbor_page",
+        "node_limit",
+        "seed_limit"
+      ],
+      "profile": null
+    },
+    {
+      "run": 27,
+      "index": 27,
+      "status": 200,
+      "elapsed_ms": 384.094,
+      "body_bytes": 55149,
+      "graph_version": "full-pilot-00-07-v1",
+      "nodes": 50,
+      "edges": 57,
+      "degree_zero_nodes": 0,
+      "missing_edge_endpoints": 0,
+      "node_limit": 50,
+      "edge_limit": 100,
+      "max_hops": 2,
+      "truncation_reasons": [
+        "neighbor_page",
+        "node_limit",
+        "seed_limit"
+      ],
+      "profile": null
+    },
+    {
+      "run": 28,
+      "index": 28,
+      "status": 200,
+      "elapsed_ms": 358.493,
+      "body_bytes": 55149,
+      "graph_version": "full-pilot-00-07-v1",
+      "nodes": 50,
+      "edges": 57,
+      "degree_zero_nodes": 0,
+      "missing_edge_endpoints": 0,
+      "node_limit": 50,
+      "edge_limit": 100,
+      "max_hops": 2,
+      "truncation_reasons": [
+        "neighbor_page",
+        "node_limit",
+        "seed_limit"
+      ],
+      "profile": null
+    },
+    {
+      "run": 29,
+      "index": 29,
+      "status": 200,
+      "elapsed_ms": 436.441,
+      "body_bytes": 55149,
+      "graph_version": "full-pilot-00-07-v1",
+      "nodes": 50,
+      "edges": 57,
+      "degree_zero_nodes": 0,
+      "missing_edge_endpoints": 0,
+      "node_limit": 50,
+      "edge_limit": 100,
+      "max_hops": 2,
+      "truncation_reasons": [
+        "neighbor_page",
+        "node_limit",
+        "seed_limit"
+      ],
+      "profile": null
+    },
+    {
+      "run": 30,
+      "index": 30,
+      "status": 200,
+      "elapsed_ms": 380.959,
+      "body_bytes": 55149,
+      "graph_version": "full-pilot-00-07-v1",
+      "nodes": 50,
+      "edges": 57,
+      "degree_zero_nodes": 0,
+      "missing_edge_endpoints": 0,
+      "node_limit": 50,
+      "edge_limit": 100,
+      "max_hops": 2,
+      "truncation_reasons": [
+        "neighbor_page",
+        "node_limit",
+        "seed_limit"
+      ],
+      "profile": null
+    }
+  ],
+  "profile_samples": [
+    {
+      "run": 31,
+      "index": 1,
+      "status": 200,
+      "elapsed_ms": 381.102,
+      "body_bytes": 56671,
+      "graph_version": "full-pilot-00-07-v1",
+      "nodes": 50,
+      "edges": 57,
+      "degree_zero_nodes": 0,
+      "missing_edge_endpoints": 0,
+      "node_limit": 50,
+      "edge_limit": 100,
+      "max_hops": 2,
+      "truncation_reasons": [
+        "neighbor_page",
+        "node_limit",
+        "seed_limit"
+      ],
+      "profile": {
+        "phases": [
+          {
+            "name": "search",
+            "duration_ms": 98.515,
+            "record_count": 10,
+            "status": "attempted",
+            "detail": ""
+          },
+          {
+            "name": "seed_selection",
+            "duration_ms": 0.013,
+            "record_count": 1,
+            "status": "attempted",
+            "detail": ""
+          },
+          {
+            "name": "neighbors_hop_0",
+            "duration_ms": 36.867,
+            "record_count": 1,
+            "status": "attempted",
+            "detail": ""
+          },
+          {
+            "name": "neighbors_hop_1",
+            "duration_ms": 142.307,
+            "record_count": 49,
+            "status": "attempted",
+            "detail": ""
+          }
+        ],
+        "total_server_ms": 281.415,
+        "graph_version": "full-pilot-00-07-v1",
+        "search_profile": {
+          "phases": [
+            {
+              "name": "readiness_check",
+              "duration_ms": 6.608,
+              "record_count": 1,
+              "status": "attempted",
+              "detail": "full-pilot-00-07-v1"
+            },
+            {
+              "name": "exact_lookup",
+              "duration_ms": 5.452,
+              "record_count": 1,
+              "status": "attempted",
+              "detail": ""
+            },
+            {
+              "name": "fallback_lookup",
+              "duration_ms": 0.0,
+              "record_count": 0,
+              "status": "skipped",
+              "detail": "covered by normalized lookup indexes"
+            },
+            {
+              "name": "alias_lookup",
+              "duration_ms": 5.403,
+              "record_count": 0,
+              "status": "attempted",
+              "detail": ""
+            },
+            {
+              "name": "fulltext_lookup",
+              "duration_ms": 75.148,
+              "record_count": 20,
+              "status": "attempted",
+              "detail": ""
+            },
+            {
+              "name": "semantic_lookup",
+              "duration_ms": 0.0,
+              "record_count": 0,
+              "status": "skipped",
+              "detail": "disabled"
+            },
+            {
+              "name": "fusion_ranking",
+              "duration_ms": 0.149,
+              "record_count": 20,
+              "status": "attempted",
+              "detail": ""
+            },
+            {
+              "name": "result_serialization",
+              "duration_ms": 0.727,
+              "record_count": 10,
+              "status": "attempted",
+              "detail": ""
+            },
+            {
+              "name": "version_check",
+              "duration_ms": 4.642,
+              "record_count": 1,
+              "status": "attempted",
+              "detail": "full-pilot-00-07-v1"
+            }
+          ],
+          "total_server_ms": 98.399,
+          "graph_version": "full-pilot-00-07-v1",
+          "version_consistent": true
+        }
+      }
+    },
+    {
+      "run": 31,
+      "index": 2,
+      "status": 200,
+      "elapsed_ms": 429.905,
+      "body_bytes": 56671,
+      "graph_version": "full-pilot-00-07-v1",
+      "nodes": 50,
+      "edges": 57,
+      "degree_zero_nodes": 0,
+      "missing_edge_endpoints": 0,
+      "node_limit": 50,
+      "edge_limit": 100,
+      "max_hops": 2,
+      "truncation_reasons": [
+        "neighbor_page",
+        "node_limit",
+        "seed_limit"
+      ],
+      "profile": {
+        "phases": [
+          {
+            "name": "search",
+            "duration_ms": 105.109,
+            "record_count": 10,
+            "status": "attempted",
+            "detail": ""
+          },
+          {
+            "name": "seed_selection",
+            "duration_ms": 0.01,
+            "record_count": 1,
+            "status": "attempted",
+            "detail": ""
+          },
+          {
+            "name": "neighbors_hop_0",
+            "duration_ms": 37.247,
+            "record_count": 1,
+            "status": "attempted",
+            "detail": ""
+          },
+          {
+            "name": "neighbors_hop_1",
+            "duration_ms": 178.518,
+            "record_count": 49,
+            "status": "attempted",
+            "detail": ""
+          }
+        ],
+        "total_server_ms": 324.463,
+        "graph_version": "full-pilot-00-07-v1",
+        "search_profile": {
+          "phases": [
+            {
+              "name": "readiness_check",
+              "duration_ms": 6.298,
+              "record_count": 1,
+              "status": "attempted",
+              "detail": "full-pilot-00-07-v1"
+            },
+            {
+              "name": "exact_lookup",
+              "duration_ms": 5.764,
+              "record_count": 1,
+              "status": "attempted",
+              "detail": ""
+            },
+            {
+              "name": "fallback_lookup",
+              "duration_ms": 0.0,
+              "record_count": 0,
+              "status": "skipped",
+              "detail": "covered by normalized lookup indexes"
+            },
+            {
+              "name": "alias_lookup",
+              "duration_ms": 5.568,
+              "record_count": 0,
+              "status": "attempted",
+              "detail": ""
+            },
+            {
+              "name": "fulltext_lookup",
+              "duration_ms": 81.581,
+              "record_count": 20,
+              "status": "attempted",
+              "detail": ""
+            },
+            {
+              "name": "semantic_lookup",
+              "duration_ms": 0.0,
+              "record_count": 0,
+              "status": "skipped",
+              "detail": "disabled"
+            },
+            {
+              "name": "fusion_ranking",
+              "duration_ms": 0.15,
+              "record_count": 20,
+              "status": "attempted",
+              "detail": ""
+            },
+            {
+              "name": "result_serialization",
+              "duration_ms": 0.711,
+              "record_count": 10,
+              "status": "attempted",
+              "detail": ""
+            },
+            {
+              "name": "version_check",
+              "duration_ms": 4.652,
+              "record_count": 1,
+              "status": "attempted",
+              "detail": "full-pilot-00-07-v1"
+            }
+          ],
+          "total_server_ms": 105.003,
+          "graph_version": "full-pilot-00-07-v1",
+          "version_consistent": true
+        }
+      }
+    },
+    {
+      "run": 31,
+      "index": 3,
+      "status": 200,
+      "elapsed_ms": 410.525,
+      "body_bytes": 56669,
+      "graph_version": "full-pilot-00-07-v1",
+      "nodes": 50,
+      "edges": 57,
+      "degree_zero_nodes": 0,
+      "missing_edge_endpoints": 0,
+      "node_limit": 50,
+      "edge_limit": 100,
+      "max_hops": 2,
+      "truncation_reasons": [
+        "neighbor_page",
+        "node_limit",
+        "seed_limit"
+      ],
+      "profile": {
+        "phases": [
+          {
+            "name": "search",
+            "duration_ms": 101.15,
+            "record_count": 10,
+            "status": "attempted",
+            "detail": ""
+          },
+          {
+            "name": "seed_selection",
+            "duration_ms": 0.01,
+            "record_count": 1,
+            "status": "attempted",
+            "detail": ""
+          },
+          {
+            "name": "neighbors_hop_0",
+            "duration_ms": 35.218,
+            "record_count": 1,
+            "status": "attempted",
+            "detail": ""
+          },
+          {
+            "name": "neighbors_hop_1",
+            "duration_ms": 142.347,
+            "record_count": 49,
+            "status": "attempted",
+            "detail": ""
+          }
+        ],
+        "total_server_ms": 282.03,
+        "graph_version": "full-pilot-00-07-v1",
+        "search_profile": {
+          "phases": [
+            {
+              "name": "readiness_check",
+              "duration_ms": 6.384,
+              "record_count": 1,
+              "status": "attempted",
+              "detail": "full-pilot-00-07-v1"
+            },
+            {
+              "name": "exact_lookup",
+              "duration_ms": 5.844,
+              "record_count": 1,
+              "status": "attempted",
+              "detail": ""
+            },
+            {
+              "name": "fallback_lookup",
+              "duration_ms": 0.0,
+              "record_count": 0,
+              "status": "skipped",
+              "detail": "covered by normalized lookup indexes"
+            },
+            {
+              "name": "alias_lookup",
+              "duration_ms": 5.714,
+              "record_count": 0,
+              "status": "attempted",
+              "detail": ""
+            },
+            {
+              "name": "fulltext_lookup",
+              "duration_ms": 77.551,
+              "record_count": 20,
+              "status": "attempted",
+              "detail": ""
+            },
+            {
+              "name": "semantic_lookup",
+              "duration_ms": 0.0,
+              "record_count": 0,
+              "status": "skipped",
+              "detail": "disabled"
+            },
+            {
+              "name": "fusion_ranking",
+              "duration_ms": 0.137,
+              "record_count": 20,
+              "status": "attempted",
+              "detail": ""
+            },
+            {
+              "name": "result_serialization",
+              "duration_ms": 0.663,
+              "record_count": 10,
+              "status": "attempted",
+              "detail": ""
+            },
+            {
+              "name": "version_check",
+              "duration_ms": 4.506,
+              "record_count": 1,
+              "status": "attempted",
+              "detail": "full-pilot-00-07-v1"
+            }
+          ],
+          "total_server_ms": 101.05,
+          "graph_version": "full-pilot-00-07-v1",
+          "version_consistent": true
+        }
+      }
+    }
+  ],
+  "summary": {
+    "sample_count": 30,
+    "success_count": 30,
+    "min_ms": 346.254,
+    "mean_ms": 418.947,
+    "median_ms": 405.967,
+    "p95_ms": 524.462,
+    "max_ms": 533.487,
+    "under_2000_ms": 30,
+    "body_bytes_min": 55149,
+    "body_bytes_max": 55149,
+    "nodes_min": 50,
+    "nodes_max": 50,
+    "edges_min": 57,
+    "edges_max": 57
+  },
+  "validations": {
+    "all_http_200": true,
+    "all_graph_version": true,
+    "all_50_nodes": true,
+    "all_edges_at_most_100": true,
+    "all_two_hops": true,
+    "all_degree_zero_filtered": true,
+    "all_edge_endpoints_present": true
+  }
+}

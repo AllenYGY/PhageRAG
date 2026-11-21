@@ -72,6 +72,8 @@ services:
       LGP_NEO4J_PASSWORD: ${LGP_NEO4J_PASSWORD:?set LGP_NEO4J_PASSWORD in .env}
       LGP_DATASET_ID: ${LGP_DATASET_ID:-lightrag-biomedical}
       LGP_LEDGER_PATH: /app/var/lightrag-ledger.duckdb
+      LGP_DUCKDB_MEMORY_LIMIT: ${LGP_DUCKDB_MEMORY_LIMIT:-2GB}
+      LGP_DUCKDB_THREADS: ${LGP_DUCKDB_THREADS:-2}
       LGP_ANALYTICS_ROOT: /app/var/analytics
       LGP_HIERARCHY_BUNDLE: ${LGP_HIERARCHY_BUNDLE:-/app/var/hierarchy/current}
       LGP_FRONTEND_DIST: /app/frontend/dist

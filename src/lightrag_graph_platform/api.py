@@ -457,6 +457,7 @@ def create_app(
         node_limit: int = Query(default=50, ge=1, le=50),
         edge_limit: int = Query(default=100, ge=1, le=100),
         max_hops: int = Query(default=2, ge=1, le=2),
+        profile: bool = Query(default=False),
     ) -> QuerySubgraphResponse:
         alias_blocked = cast(
             AliasProjectionState, app.state.alias_projection
@@ -469,6 +470,7 @@ def create_app(
                 edge_limit=edge_limit,
                 max_hops=max_hops,
                 include_alias=not alias_blocked,
+                profile=profile,
             )
         except QuerySubgraphError as error:
             raise HTTPException(status_code=400, detail=str(error)) from error

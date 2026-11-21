@@ -9,6 +9,7 @@ import hashlib
 import json
 import math
 import os
+import re
 import time
 from collections.abc import Iterable, Iterator, Mapping, Sequence
 from contextlib import contextmanager, suppress
@@ -32,6 +33,10 @@ from lightrag_graph_platform.models import (
 DEFAULT_EXPORT_BATCH_SIZE = 10_000
 MAX_INCREMENTAL_EXPORT_KEYS = 10_000
 _LOCK_POLL_SECONDS = 0.01
+_DUCKDB_MEMORY_LIMIT = re.compile(
+    r"[1-9][0-9]*(?:\.[0-9]+)?(?:KB|MB|GB|TB|KIB|MIB|GIB|TIB)",
+    re.IGNORECASE,
+)
 
 
 class LedgerLockBusyError(RuntimeError):
@@ -43,6 +48,24 @@ class LedgerLockTimeoutError(LedgerLockBusyError):
 
 
 LedgerBusyError = LedgerLockBusyError
+
+
+def duckdb_resource_settings() -> tuple[str, int]:
+    memory_limit = os.environ.get("LGP_DUCKDB_MEMORY_LIMIT", "2GiB").strip()
+    if _DUCKDB_MEMORY_LIMIT.fullmatch(memory_limit) is None:
+        raise ValueError("LGP_DUCKDB_MEMORY_LIMIT must be a positive size such as 16GB")
+    threads = os.environ.get("LGP_DUCKDB_THREADS", "2").strip()
+    if not threads.isascii() or not threads.isdecimal() or int(threads) < 1:
+        raise ValueError("LGP_DUCKDB_THREADS must be a positive integer")
+    return memory_limit, int(threads)
+
+
+def _duckdb_connection_config() -> dict[str, str | bool | int | float | list[str]]:
+    memory_limit, threads = duckdb_resource_settings()
+    return {
+        "memory_limit": memory_limit,
+        "threads": str(threads),
+    }
 
 
 class ImportPaths(BaseImportPaths):
@@ -266,7 +289,11 @@ class Ledger:
         self._acquire_lock(effective_timeout)
         connection: duckdb.DuckDBPyConnection | None = None
         try:
-            connection = duckdb.connect(str(path), read_only=read_only)
+            connection = duckdb.connect(
+                str(path),
+                read_only=read_only,
+                config=_duckdb_connection_config(),
+            )
             self.connection = connection
             if not read_only:
                 self.connection.execute(SCHEMA)
@@ -1518,6 +1545,31 @@ class Ledger:
         previous_snapshot_id: str | None,
         snapshot_id: str,
     ) -> ChangeSet:
+        if previous_snapshot_id is None:
+            def keys(table: str, value_column: str) -> set[str]:
+                result = self.connection.execute(
+                    f"""
+                    SELECT DISTINCT {value_column}
+                    FROM {table}
+                    WHERE dataset_id = ? AND shard_id = ? AND snapshot_id = ?
+                    """,
+                    [dataset_id, shard_id, snapshot_id],
+                ).fetchall()
+                return {str(row[0]) for row in result}
+
+            return ChangeSet(
+                dataset_id=dataset_id,
+                shard_id=shard_id,
+                previous_snapshot_id=None,
+                snapshot_id=snapshot_id,
+                added_entity_keys=tuple(
+                    sorted(keys("entity_occurrences", "entity_key"))
+                ),
+                added_edge_keys=tuple(
+                    sorted(keys("edge_occurrences", "edge_key"))
+                ),
+            )
+
         def rows(table: str, value_column: str, snapshot: str) -> dict[str, str]:
             result = self.connection.execute(
                 f"""
@@ -1616,21 +1668,17 @@ class Ledger:
                 f"{previous_snapshot}/{changes.snapshot_id}/{exporter_version}"
             ).encode()
         ).hexdigest()
-        payload_hash = hashlib.sha256(
-            json.dumps(
-                changes.model_dump(mode="json"),
-                ensure_ascii=False,
-                sort_keys=True,
-                separators=(",", ":"),
-            ).encode()
-        ).hexdigest()
+        payload_hash = _change_payload_hash(changes)
         with self.transaction():
             existing = self.connection.execute(
                 "SELECT payload_hash FROM change_batches WHERE batch_id = ?",
                 [batch_id],
             ).fetchone()
             if existing is not None:
-                if str(existing[0]) != payload_hash:
+                existing_hash = str(existing[0])
+                if existing_hash != payload_hash and not self._matches_legacy_initial_batch(
+                    changes, existing_hash
+                ):
                     raise ValueError(
                         f"change batch id collision for {batch_id}; "
                         "the existing payload hash does not match"
@@ -1667,20 +1715,57 @@ class Ledger:
             for object_kind, change_kind, keys in item_groups:
                 if not keys:
                     continue
-                rows = [
-                    [batch_id, sequence + index, object_kind, change_kind, key]
-                    for index, key in enumerate(keys)
-                ]
-                self.connection.executemany(
+                self.connection.execute(
                     """
                     INSERT INTO change_batch_items (
                       batch_id, sequence, object_kind, change_kind, object_key
-                    ) VALUES (?, ?, ?, ?, ?)
+                    )
+                    SELECT
+                      ?,
+                      CAST(input.ordinality AS BIGINT) - 1 + ?,
+                      ?,
+                      ?,
+                      input.object_key
+                    FROM UNNEST(?::VARCHAR[]) WITH ORDINALITY
+                      AS input(object_key, ordinality)
                     """,
-                    rows,
+                    [
+                        batch_id,
+                        sequence,
+                        object_kind,
+                        change_kind,
+                        list(keys),
+                    ],
                 )
-                sequence += len(rows)
+                sequence += len(keys)
         return batch_id
+
+    def _matches_legacy_initial_batch(self, changes: ChangeSet, existing_hash: str) -> bool:
+        if (
+            changes.previous_snapshot_id is not None
+            or changes.removed_entity_keys
+            or changes.removed_edge_keys
+            or changes.changed_entity_keys
+            or changes.changed_edge_keys
+        ):
+            return False
+
+        # Legacy initial diffs marked every object with evidence as changed.
+        rows = self.connection.execute(
+            """
+            SELECT DISTINCT object_kind = 'entity' AS is_entity, object_key
+            FROM evidence_refs
+            WHERE dataset_id = ? AND shard_id = ? AND snapshot_id = ?
+            """,
+            [changes.dataset_id, changes.shard_id, changes.snapshot_id],
+        ).fetchall()
+        legacy_changes = changes.model_copy(
+            update={
+                "changed_entity_keys": tuple(sorted(key for is_entity, key in rows if is_entity)),
+                "changed_edge_keys": tuple(sorted(key for is_entity, key in rows if not is_entity)),
+            }
+        )
+        return _change_payload_hash(legacy_changes) == existing_hash
 
     def mark_change_batch(self, batch_id: str, state: str) -> None:
         if state not in {"prepared", "applied", "verified", "failed"}:
@@ -1989,6 +2074,17 @@ def _write_conflict_csv(path: Path, rows: Iterable[tuple[Any, ...]]) -> None:
         )
         for row in rows:
             writer.writerow(row)
+
+
+def _change_payload_hash(changes: ChangeSet) -> str:
+    return hashlib.sha256(
+        json.dumps(
+            changes.model_dump(mode="json"),
+            ensure_ascii=False,
+            sort_keys=True,
+            separators=(",", ":"),
+        ).encode()
+    ).hexdigest()
 
 
 def _as_utc_naive(value: datetime) -> datetime:

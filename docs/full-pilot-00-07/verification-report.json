@@ -1,0 +1,130 @@
+{
+  "actual_edges": 3103803,
+  "actual_nodes": 1638436,
+  "baseline_matches": true,
+  "batch_size": 1000,
+  "build_report": {
+    "matches": true,
+    "path": "/app/var/graph-build/neo4j-import/build-report.json",
+    "sha256": "5a63f4b7e7f3658d59de3774af7db1c46a57d599619784a8ae8d6e0c46d0fdd6"
+  },
+  "concurrency": 1,
+  "container_memory_peak_bytes": 12111118336,
+  "database": {
+    "id": "22346426DD036CD6919A33F45201939FA867E3654DB43CE4453DFCB3E78616EA",
+    "name": "neo4j"
+  },
+  "dataset_id": "lightrag-biomedical",
+  "duckdb_memory_limit": "16GB",
+  "duckdb_threads": 8,
+  "duration_seconds": 1085.672,
+  "edge_mismatches": 0,
+  "edge_missing": 0,
+  "edge_scanned": 3103803,
+  "edge_surplus_records": 0,
+  "edges_match": true,
+  "ended_at": "2026-11-21T13:11:09.637532+00:00",
+  "entity_mismatches": 0,
+  "entity_missing": 0,
+  "entity_scanned": 1638436,
+  "entity_surplus_records": 0,
+  "exit_code": 0,
+  "expected_edges": 3103803,
+  "expected_nodes": 1638436,
+  "graph_version": "full-pilot-00-07-v1",
+  "ledger_counts": {
+    "dangling_edges": 0,
+    "degree_one_nodes": 748980,
+    "duplicate_edges_removed": 231953,
+    "edges": 3103803,
+    "evidence_refs": 9084438,
+    "isolated_nodes": 308938,
+    "nodes": 1638436,
+    "unresolved_refs": 0,
+    "vector_entities": 0,
+    "vector_records": 0
+  },
+  "mismatches_path": "/app/var/verification/20261121T125303-8659e34c15ec/mismatches.jsonl",
+  "nodes_match": true,
+  "per_record_graph_version_checked": true,
+  "process_cpu_seconds": 1285.852,
+  "process_peak_rss_bytes": 12150349824,
+  "progress_path": "/app/var/verification/20261121T125303-8659e34c15ec/progress.jsonl",
+  "projection_sha256": "134ef3ec812fed8465149993235e1439738ebec594f223619f84c16b8f4687d2",
+  "report_path": "/app/var/verification/20261121T125303-8659e34c15ec/verification_report.json",
+  "snapshots": [
+    {
+      "graph_sha256": "1d8ec8e1768766056701401005701a1d4024ca3059d27c780b8054a18de58435",
+      "manifest_id": "full-pilot-00-07-v1",
+      "manifest_path": "/app/var/lake/manifests/lightrag-biomedical/full-pilot-00-07-v1.json",
+      "manifest_sha256": "fe5f71692092f7d1788467586866cacd2e27bba3ca3ebae46a106f9f52c8f703",
+      "shard": "00",
+      "snapshot_id": "3085227959b73b9b68c9"
+    },
+    {
+      "graph_sha256": "ed770a961d4038b4f80339c16631867eadea1affbd4ca8077e00e216f976f213",
+      "manifest_id": "full-pilot-00-07-v1",
+      "manifest_path": "/app/var/lake/manifests/lightrag-biomedical/full-pilot-00-07-v1.json",
+      "manifest_sha256": "fe5f71692092f7d1788467586866cacd2e27bba3ca3ebae46a106f9f52c8f703",
+      "shard": "01",
+      "snapshot_id": "b637d50a87ff822fb3f1"
+    },
+    {
+      "graph_sha256": "ba38ab95b1f94496ea06fa46cc112bfc2741d4685c7fe6d884d1ed399e661ae5",
+      "manifest_id": "full-pilot-00-07-v1",
+      "manifest_path": "/app/var/lake/manifests/lightrag-biomedical/full-pilot-00-07-v1.json",
+      "manifest_sha256": "fe5f71692092f7d1788467586866cacd2e27bba3ca3ebae46a106f9f52c8f703",
+      "shard": "02",
+      "snapshot_id": "30362592ca3b6e1a4ba9"
+    },
+    {
+      "graph_sha256": "31cbfefe06c726e95da692abfeb5a6742809a7930610cca98898a30e8995e2e6",
+      "manifest_id": "full-pilot-00-07-v1",
+      "manifest_path": "/app/var/lake/manifests/lightrag-biomedical/full-pilot-00-07-v1.json",
+      "manifest_sha256": "fe5f71692092f7d1788467586866cacd2e27bba3ca3ebae46a106f9f52c8f703",
+      "shard": "03",
+      "snapshot_id": "95ba866d025ebfeef752"
+    },
+    {
+      "graph_sha256": "a7f9f9cb17a56312bb7e000705241d7247fc92b5b9e15ae2a8af8c69a040b5c0",
+      "manifest_id": "full-pilot-00-07-v1",
+      "manifest_path": "/app/var/lake/manifests/lightrag-biomedical/full-pilot-00-07-v1.json",
+      "manifest_sha256": "fe5f71692092f7d1788467586866cacd2e27bba3ca3ebae46a106f9f52c8f703",
+      "shard": "04",
+      "snapshot_id": "02ad158bbff127b938e9"
+    },
+    {
+      "graph_sha256": "520589e4c6a04d7b5ba19462a38067b11c2165ddccaf415e07a2d93bc0a9505c",
+      "manifest_id": "full-pilot-00-07-v1",
+      "manifest_path": "/app/var/lake/manifests/lightrag-biomedical/full-pilot-00-07-v1.json",
+      "manifest_sha256": "fe5f71692092f7d1788467586866cacd2e27bba3ca3ebae46a106f9f52c8f703",
+      "shard": "05",
+      "snapshot_id": "38a87debe08540b1171c"
+    },
+    {
+      "graph_sha256": "acdbdc7578e9dbefe4ee500e4bfa2adc1c67df79255e4291d3e707cbedf9cff3",
+      "manifest_id": "full-pilot-00-07-v1",
+      "manifest_path": "/app/var/lake/manifests/lightrag-biomedical/full-pilot-00-07-v1.json",
+      "manifest_sha256": "fe5f71692092f7d1788467586866cacd2e27bba3ca3ebae46a106f9f52c8f703",
+      "shard": "06",
+      "snapshot_id": "274a1ae883fc93b77e85"
+    },
+    {
+      "graph_sha256": "3ce9728f138d8286bbe99d1887300dbfb269b7a91939f57aedacc9dfcd542429",
+      "manifest_id": "full-pilot-00-07-v1",
+      "manifest_path": "/app/var/lake/manifests/lightrag-biomedical/full-pilot-00-07-v1.json",
+      "manifest_sha256": "fe5f71692092f7d1788467586866cacd2e27bba3ca3ebae46a106f9f52c8f703",
+      "shard": "07",
+      "snapshot_id": "3cf5c5bca616316ce810"
+    }
+  ],
+  "started_at": "2026-11-21T12:53:03.965351+00:00",
+  "status": "PASSED",
+  "verified": true,
+  "verifier_sha256": {
+    "cli.py": "a40733986ca157ed2b37abe1756abd3f383c445f410f0fb711e9bd33a8cbbad8",
+    "graph_store.py": "cc2e92f7c140f5a44d5a45107e8840809988c3b78db26c3a600e65dd5658be22",
+    "ledger.py": "757ccbeee539bf7ec9999e2023eac745a6be4b181e03622e35e312d2e1cb9859",
+    "verification.py": "df31511f8a27562f9e06e7a8529f0bff4c28b7dfc3d17da3b6c7f1ea467c509f"
+  }
+}

@@ -1,0 +1,423 @@
+{
+  "params": {
+    "q": "CRISPR",
+    "node_limit": 50,
+    "edge_limit": 100,
+    "max_hops": 2
+  },
+  "samples": [
+    {
+      "index": 1,
+      "duration_ms": 295.787,
+      "bytes": 67585,
+      "nodes": 50,
+      "edges": 68,
+      "truncation_reasons": [
+        "neighbor_page",
+        "node_limit",
+        "seed_limit"
+      ],
+      "degree_zero_nodes": 0
+    },
+    {
+      "index": 2,
+      "duration_ms": 255.787,
+      "bytes": 67585,
+      "nodes": 50,
+      "edges": 68,
+      "truncation_reasons": [
+        "neighbor_page",
+        "node_limit",
+        "seed_limit"
+      ],
+      "degree_zero_nodes": 0
+    },
+    {
+      "index": 3,
+      "duration_ms": 252.704,
+      "bytes": 67585,
+      "nodes": 50,
+      "edges": 68,
+      "truncation_reasons": [
+        "neighbor_page",
+        "node_limit",
+        "seed_limit"
+      ],
+      "degree_zero_nodes": 0
+    },
+    {
+      "index": 4,
+      "duration_ms": 265.526,
+      "bytes": 67585,
+      "nodes": 50,
+      "edges": 68,
+      "truncation_reasons": [
+        "neighbor_page",
+        "node_limit",
+        "seed_limit"
+      ],
+      "degree_zero_nodes": 0
+    },
+    {
+      "index": 5,
+      "duration_ms": 283.379,
+      "bytes": 67585,
+      "nodes": 50,
+      "edges": 68,
+      "truncation_reasons": [
+        "neighbor_page",
+        "node_limit",
+        "seed_limit"
+      ],
+      "degree_zero_nodes": 0
+    },
+    {
+      "index": 6,
+      "duration_ms": 217.778,
+      "bytes": 67585,
+      "nodes": 50,
+      "edges": 68,
+      "truncation_reasons": [
+        "neighbor_page",
+        "node_limit",
+        "seed_limit"
+      ],
+      "degree_zero_nodes": 0
+    },
+    {
+      "index": 7,
+      "duration_ms": 378.819,
+      "bytes": 67585,
+      "nodes": 50,
+      "edges": 68,
+      "truncation_reasons": [
+        "neighbor_page",
+        "node_limit",
+        "seed_limit"
+      ],
+      "degree_zero_nodes": 0
+    },
+    {
+      "index": 8,
+      "duration_ms": 327.0,
+      "bytes": 67585,
+      "nodes": 50,
+      "edges": 68,
+      "truncation_reasons": [
+        "neighbor_page",
+        "node_limit",
+        "seed_limit"
+      ],
+      "degree_zero_nodes": 0
+    },
+    {
+      "index": 9,
+      "duration_ms": 383.725,
+      "bytes": 67585,
+      "nodes": 50,
+      "edges": 68,
+      "truncation_reasons": [
+        "neighbor_page",
+        "node_limit",
+        "seed_limit"
+      ],
+      "degree_zero_nodes": 0
+    },
+    {
+      "index": 10,
+      "duration_ms": 322.327,
+      "bytes": 67585,
+      "nodes": 50,
+      "edges": 68,
+      "truncation_reasons": [
+        "neighbor_page",
+        "node_limit",
+        "seed_limit"
+      ],
+      "degree_zero_nodes": 0
+    },
+    {
+      "index": 11,
+      "duration_ms": 258.475,
+      "bytes": 67585,
+      "nodes": 50,
+      "edges": 68,
+      "truncation_reasons": [
+        "neighbor_page",
+        "node_limit",
+        "seed_limit"
+      ],
+      "degree_zero_nodes": 0
+    },
+    {
+      "index": 12,
+      "duration_ms": 301.081,
+      "bytes": 67585,
+      "nodes": 50,
+      "edges": 68,
+      "truncation_reasons": [
+        "neighbor_page",
+        "node_limit",
+        "seed_limit"
+      ],
+      "degree_zero_nodes": 0
+    },
+    {
+      "index": 13,
+      "duration_ms": 283.714,
+      "bytes": 67585,
+      "nodes": 50,
+      "edges": 68,
+      "truncation_reasons": [
+        "neighbor_page",
+        "node_limit",
+        "seed_limit"
+      ],
+      "degree_zero_nodes": 0
+    },
+    {
+      "index": 14,
+      "duration_ms": 294.231,
+      "bytes": 67585,
+      "nodes": 50,
+      "edges": 68,
+      "truncation_reasons": [
+        "neighbor_page",
+        "node_limit",
+        "seed_limit"
+      ],
+      "degree_zero_nodes": 0
+    },
+    {
+      "index": 15,
+      "duration_ms": 260.858,
+      "bytes": 67585,
+      "nodes": 50,
+      "edges": 68,
+      "truncation_reasons": [
+        "neighbor_page",
+        "node_limit",
+        "seed_limit"
+      ],
+      "degree_zero_nodes": 0
+    },
+    {
+      "index": 16,
+      "duration_ms": 272.801,
+      "bytes": 67585,
+      "nodes": 50,
+      "edges": 68,
+      "truncation_reasons": [
+        "neighbor_page",
+        "node_limit",
+        "seed_limit"
+      ],
+      "degree_zero_nodes": 0
+    },
+    {
+      "index": 17,
+      "duration_ms": 313.47,
+      "bytes": 67585,
+      "nodes": 50,
+      "edges": 68,
+      "truncation_reasons": [
+        "neighbor_page",
+        "node_limit",
+        "seed_limit"
+      ],
+      "degree_zero_nodes": 0
+    },
+    {
+      "index": 18,
+      "duration_ms": 276.373,
+      "bytes": 67585,
+      "nodes": 50,
+      "edges": 68,
+      "truncation_reasons": [
+        "neighbor_page",
+        "node_limit",
+        "seed_limit"
+      ],
+      "degree_zero_nodes": 0
+    },
+    {
+      "index": 19,
+      "duration_ms": 273.076,
+      "bytes": 67585,
+      "nodes": 50,
+      "edges": 68,
+      "truncation_reasons": [
+        "neighbor_page",
+        "node_limit",
+        "seed_limit"
+      ],
+      "degree_zero_nodes": 0
+    },
+    {
+      "index": 20,
+      "duration_ms": 267.801,
+      "bytes": 67585,
+      "nodes": 50,
+      "edges": 68,
+      "truncation_reasons": [
+        "neighbor_page",
+        "node_limit",
+        "seed_limit"
+      ],
+      "degree_zero_nodes": 0
+    },
+    {
+      "index": 21,
+      "duration_ms": 344.274,
+      "bytes": 67585,
+      "nodes": 50,
+      "edges": 68,
+      "truncation_reasons": [
+        "neighbor_page",
+        "node_limit",
+        "seed_limit"
+      ],
+      "degree_zero_nodes": 0
+    },
+    {
+      "index": 22,
+      "duration_ms": 290.831,
+      "bytes": 67585,
+      "nodes": 50,
+      "edges": 68,
+      "truncation_reasons": [
+        "neighbor_page",
+        "node_limit",
+        "seed_limit"
+      ],
+      "degree_zero_nodes": 0
+    },
+    {
+      "index": 23,
+      "duration_ms": 265.148,
+      "bytes": 67585,
+      "nodes": 50,
+      "edges": 68,
+      "truncation_reasons": [
+        "neighbor_page",
+        "node_limit",
+        "seed_limit"
+      ],
+      "degree_zero_nodes": 0
+    },
+    {
+      "index": 24,
+      "duration_ms": 251.759,
+      "bytes": 67585,
+      "nodes": 50,
+      "edges": 68,
+      "truncation_reasons": [
+        "neighbor_page",
+        "node_limit",
+        "seed_limit"
+      ],
+      "degree_zero_nodes": 0
+    },
+    {
+      "index": 25,
+      "duration_ms": 269.585,
+      "bytes": 67585,
+      "nodes": 50,
+      "edges": 68,
+      "truncation_reasons": [
+        "neighbor_page",
+        "node_limit",
+        "seed_limit"
+      ],
+      "degree_zero_nodes": 0
+    },
+    {
+      "index": 26,
+      "duration_ms": 257.345,
+      "bytes": 67585,
+      "nodes": 50,
+      "edges": 68,
+      "truncation_reasons": [
+        "neighbor_page",
+        "node_limit",
+        "seed_limit"
+      ],
+      "degree_zero_nodes": 0
+    },
+    {
+      "index": 27,
+      "duration_ms": 348.168,
+      "bytes": 67585,
+      "nodes": 50,
+      "edges": 68,
+      "truncation_reasons": [
+        "neighbor_page",
+        "node_limit",
+        "seed_limit"
+      ],
+      "degree_zero_nodes": 0
+    },
+    {
+      "index": 28,
+      "duration_ms": 334.396,
+      "bytes": 67585,
+      "nodes": 50,
+      "edges": 68,
+      "truncation_reasons": [
+        "neighbor_page",
+        "node_limit",
+        "seed_limit"
+      ],
+      "degree_zero_nodes": 0
+    },
+    {
+      "index": 29,
+      "duration_ms": 329.415,
+      "bytes": 67585,
+      "nodes": 50,
+      "edges": 68,
+      "truncation_reasons": [
+        "neighbor_page",
+        "node_limit",
+        "seed_limit"
+      ],
+      "degree_zero_nodes": 0
+    },
+    {
+      "index": 30,
+      "duration_ms": 409.989,
+      "bytes": 67585,
+      "nodes": 50,
+      "edges": 68,
+      "truncation_reasons": [
+        "neighbor_page",
+        "node_limit",
+        "seed_limit"
+      ],
+      "degree_zero_nodes": 0
+    }
+  ],
+  "summary": {
+    "count": 30,
+    "successful": 30,
+    "min_ms": 217.778,
+    "mean_ms": 296.187,
+    "p50_ms": 283.54650000000004,
+    "p95_ms": 383.725,
+    "max_ms": 409.989,
+    "under_2000_ms": 30,
+    "all_nodes_50": true,
+    "all_edges_68": true,
+    "all_degree_zero_zero": true,
+    "bytes": [
+      67585
+    ],
+    "truncation_reasons": [
+      [
+        "neighbor_page",
+        "node_limit",
+        "seed_limit"
+      ]
+    ]
+  }
+}

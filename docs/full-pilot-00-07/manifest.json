@@ -1,0 +1,466 @@
+{
+  "created_at": "2026-11-21T10:31:18.402103Z",
+  "dataset_id": "lightrag-biomedical",
+  "exporter_version": "2",
+  "shards": [
+    {
+      "created_at": "2026-11-21T10:31:18.402103Z",
+      "dataset_id": "lightrag-biomedical",
+      "files": [
+        {
+          "byte_size": 468945280,
+          "role": "graph",
+          "sha256": "1d8ec8e1768766056701401005701a1d4024ca3059d27c780b8054a18de58435",
+          "snapshot_path": "snapshots/lightrag-biomedical/full-pilot-00-07-v1/shard-00/graph_chunk_entity_relation.graphml",
+          "source_path": "rag_storage_shard_00/graph_chunk_entity_relation.graphml"
+        },
+        {
+          "byte_size": 81798311,
+          "role": "entity_chunks",
+          "sha256": "f0f328ce58180d945c3ebe2fa3f07f77e24f42c895d2c83348380f117484faef",
+          "snapshot_path": "snapshots/lightrag-biomedical/full-pilot-00-07-v1/shard-00/kv_store_entity_chunks.json",
+          "source_path": "rag_storage_shard_00/kv_store_entity_chunks.json"
+        },
+        {
+          "byte_size": 104585479,
+          "role": "relation_chunks",
+          "sha256": "703b75e19b5ee016e8aa29b83290743bb265f946d9666c19343ebbf5c54500c8",
+          "snapshot_path": "snapshots/lightrag-biomedical/full-pilot-00-07-v1/shard-00/kv_store_relation_chunks.json",
+          "source_path": "rag_storage_shard_00/kv_store_relation_chunks.json"
+        },
+        {
+          "byte_size": 158636965,
+          "role": "text_chunks",
+          "sha256": "166215ef034d0f837d22eeced80b42f7f202ce416ad398e1c7b7cf7f6a76bcdf",
+          "snapshot_path": "snapshots/lightrag-biomedical/full-pilot-00-07-v1/shard-00/kv_store_text_chunks.json",
+          "source_path": "rag_storage_shard_00/kv_store_text_chunks.json"
+        },
+        {
+          "byte_size": 147452473,
+          "role": "full_docs",
+          "sha256": "bc809759217f8b460fa2bde5c2f8a1b6eb044247b5128a86a0bd698af4061df7",
+          "snapshot_path": "snapshots/lightrag-biomedical/full-pilot-00-07-v1/shard-00/kv_store_full_docs.json",
+          "source_path": "rag_storage_shard_00/kv_store_full_docs.json"
+        },
+        {
+          "byte_size": 4456090,
+          "role": "doc_status",
+          "sha256": "f2dc973d5b5ac589fa447a0431eb4ea8961a9aa601b52266b630c52c61c30241",
+          "snapshot_path": "snapshots/lightrag-biomedical/full-pilot-00-07-v1/shard-00/kv_store_doc_status.json",
+          "source_path": "rag_storage_shard_00/kv_store_doc_status.json"
+        }
+      ],
+      "parse": {
+        "edge_records": null,
+        "error": null,
+        "node_records": null,
+        "status": "not_parsed"
+      },
+      "shard_id": "00",
+      "snapshot_id": "3085227959b73b9b68c9"
+    },
+    {
+      "created_at": "2026-11-21T10:31:18.402103Z",
+      "dataset_id": "lightrag-biomedical",
+      "files": [
+        {
+          "byte_size": 435358071,
+          "role": "graph",
+          "sha256": "ed770a961d4038b4f80339c16631867eadea1affbd4ca8077e00e216f976f213",
+          "snapshot_path": "snapshots/lightrag-biomedical/full-pilot-00-07-v1/shard-01/graph_chunk_entity_relation.graphml",
+          "source_path": "rag_storage_shard_01/graph_chunk_entity_relation.graphml"
+        },
+        {
+          "byte_size": 85865673,
+          "role": "entity_chunks",
+          "sha256": "e6eac40133653c8956ba4a6c8b1664a1b124588ea595fb19e8ca18f1a94d5e9b",
+          "snapshot_path": "snapshots/lightrag-biomedical/full-pilot-00-07-v1/shard-01/kv_store_entity_chunks.json",
+          "source_path": "rag_storage_shard_01/kv_store_entity_chunks.json"
+        },
+        {
+          "byte_size": 110174057,
+          "role": "relation_chunks",
+          "sha256": "69781b62d1b97ba85b4b7ee288186c66fd0f7f5aff56bb0b30df51a698138894",
+          "snapshot_path": "snapshots/lightrag-biomedical/full-pilot-00-07-v1/shard-01/kv_store_relation_chunks.json",
+          "source_path": "rag_storage_shard_01/kv_store_relation_chunks.json"
+        },
+        {
+          "byte_size": 143855714,
+          "role": "text_chunks",
+          "sha256": "a3d07b491d2b93d17161ce79e3d240b028a3cb18a96fb7104f78ee6c00a8ef3f",
+          "snapshot_path": "snapshots/lightrag-biomedical/full-pilot-00-07-v1/shard-01/kv_store_text_chunks.json",
+          "source_path": "rag_storage_shard_01/kv_store_text_chunks.json"
+        },
+        {
+          "byte_size": 133139392,
+          "role": "full_docs",
+          "sha256": "3a780eed7406e7a0ea177589739bd9479099a08fb14406ea6ffca94d94a46b94",
+          "snapshot_path": "snapshots/lightrag-biomedical/full-pilot-00-07-v1/shard-01/kv_store_full_docs.json",
+          "source_path": "rag_storage_shard_01/kv_store_full_docs.json"
+        },
+        {
+          "byte_size": 4897975,
+          "role": "doc_status",
+          "sha256": "6de4c7d8cfba7a6e688829ecb7f8f8bc7284f14e5c7344efa807242a73f2e11e",
+          "snapshot_path": "snapshots/lightrag-biomedical/full-pilot-00-07-v1/shard-01/kv_store_doc_status.json",
+          "source_path": "rag_storage_shard_01/kv_store_doc_status.json"
+        }
+      ],
+      "parse": {
+        "edge_records": null,
+        "error": null,
+        "node_records": null,
+        "status": "not_parsed"
+      },
+      "shard_id": "01",
+      "snapshot_id": "b637d50a87ff822fb3f1"
+    },
+    {
+      "created_at": "2026-11-21T10:31:18.402103Z",
+      "dataset_id": "lightrag-biomedical",
+      "files": [
+        {
+          "byte_size": 428780369,
+          "role": "graph",
+          "sha256": "ba38ab95b1f94496ea06fa46cc112bfc2741d4685c7fe6d884d1ed399e661ae5",
+          "snapshot_path": "snapshots/lightrag-biomedical/full-pilot-00-07-v1/shard-02/graph_chunk_entity_relation.graphml",
+          "source_path": "rag_storage_shard_02/graph_chunk_entity_relation.graphml"
+        },
+        {
+          "byte_size": 84886180,
+          "role": "entity_chunks",
+          "sha256": "714098cbff945dbcaea137d4a201883bc159f6f7f5b326b237e6d7bc70200532",
+          "snapshot_path": "snapshots/lightrag-biomedical/full-pilot-00-07-v1/shard-02/kv_store_entity_chunks.json",
+          "source_path": "rag_storage_shard_02/kv_store_entity_chunks.json"
+        },
+        {
+          "byte_size": 107894983,
+          "role": "relation_chunks",
+          "sha256": "8e81cd3a938c930e7818e0134534ba0b4e34bbd4b237fe8c7ed051da7cc1671b",
+          "snapshot_path": "snapshots/lightrag-biomedical/full-pilot-00-07-v1/shard-02/kv_store_relation_chunks.json",
+          "source_path": "rag_storage_shard_02/kv_store_relation_chunks.json"
+        },
+        {
+          "byte_size": 142061199,
+          "role": "text_chunks",
+          "sha256": "52667125c20ded37c3c2be1750fd66470b584c1f0f889e255ef12cc3916b6d2e",
+          "snapshot_path": "snapshots/lightrag-biomedical/full-pilot-00-07-v1/shard-02/kv_store_text_chunks.json",
+          "source_path": "rag_storage_shard_02/kv_store_text_chunks.json"
+        },
+        {
+          "byte_size": 131509671,
+          "role": "full_docs",
+          "sha256": "a225aafeba454745e3effdde76db5661ab89a762243649b45097d09294a00b14",
+          "snapshot_path": "snapshots/lightrag-biomedical/full-pilot-00-07-v1/shard-02/kv_store_full_docs.json",
+          "source_path": "rag_storage_shard_02/kv_store_full_docs.json"
+        },
+        {
+          "byte_size": 4891981,
+          "role": "doc_status",
+          "sha256": "c9f2391e2b50ccd228ed87d2f860ca692d3d2ff3d61e5dc0acfb276bf7b8ec00",
+          "snapshot_path": "snapshots/lightrag-biomedical/full-pilot-00-07-v1/shard-02/kv_store_doc_status.json",
+          "source_path": "rag_storage_shard_02/kv_store_doc_status.json"
+        }
+      ],
+      "parse": {
+        "edge_records": null,
+        "error": null,
+        "node_records": null,
+        "status": "not_parsed"
+      },
+      "shard_id": "02",
+      "snapshot_id": "30362592ca3b6e1a4ba9"
+    },
+    {
+      "created_at": "2026-11-21T10:31:18.402103Z",
+      "dataset_id": "lightrag-biomedical",
+      "files": [
+        {
+          "byte_size": 429493951,
+          "role": "graph",
+          "sha256": "31cbfefe06c726e95da692abfeb5a6742809a7930610cca98898a30e8995e2e6",
+          "snapshot_path": "snapshots/lightrag-biomedical/full-pilot-00-07-v1/shard-03/graph_chunk_entity_relation.graphml",
+          "source_path": "rag_storage_shard_03/graph_chunk_entity_relation.graphml"
+        },
+        {
+          "byte_size": 71751088,
+          "role": "entity_chunks",
+          "sha256": "3d4678b71a9980ebf93224934096c9910dab2be4c5ac3282edddc009dfe7999c",
+          "snapshot_path": "snapshots/lightrag-biomedical/full-pilot-00-07-v1/shard-03/kv_store_entity_chunks.json",
+          "source_path": "rag_storage_shard_03/kv_store_entity_chunks.json"
+        },
+        {
+          "byte_size": 92625976,
+          "role": "relation_chunks",
+          "sha256": "9acce58e588ab396812d23caa25ff640be8973664d5ca43b48e61d2e2f2e6160",
+          "snapshot_path": "snapshots/lightrag-biomedical/full-pilot-00-07-v1/shard-03/kv_store_relation_chunks.json",
+          "source_path": "rag_storage_shard_03/kv_store_relation_chunks.json"
+        },
+        {
+          "byte_size": 140801385,
+          "role": "text_chunks",
+          "sha256": "6febf77af39fc72708a40335b450181791485cd9cf5cea77ccfd2f0c7547d8a1",
+          "snapshot_path": "snapshots/lightrag-biomedical/full-pilot-00-07-v1/shard-03/kv_store_text_chunks.json",
+          "source_path": "rag_storage_shard_03/kv_store_text_chunks.json"
+        },
+        {
+          "byte_size": 131168344,
+          "role": "full_docs",
+          "sha256": "7c6f9b9b969acbe752cc9c45a2c4f6bdeb4f5874e22922cb6ee673fa5247009f",
+          "snapshot_path": "snapshots/lightrag-biomedical/full-pilot-00-07-v1/shard-03/kv_store_full_docs.json",
+          "source_path": "rag_storage_shard_03/kv_store_full_docs.json"
+        },
+        {
+          "byte_size": 4357584,
+          "role": "doc_status",
+          "sha256": "ee572ad62d3a794448256b84fd7cc455142986763d4ebe7582798591b7f0c738",
+          "snapshot_path": "snapshots/lightrag-biomedical/full-pilot-00-07-v1/shard-03/kv_store_doc_status.json",
+          "source_path": "rag_storage_shard_03/kv_store_doc_status.json"
+        }
+      ],
+      "parse": {
+        "edge_records": null,
+        "error": null,
+        "node_records": null,
+        "status": "not_parsed"
+      },
+      "shard_id": "03",
+      "snapshot_id": "95ba866d025ebfeef752"
+    },
+    {
+      "created_at": "2026-11-21T10:31:18.402103Z",
+      "dataset_id": "lightrag-biomedical",
+      "files": [
+        {
+          "byte_size": 427756108,
+          "role": "graph",
+          "sha256": "a7f9f9cb17a56312bb7e000705241d7247fc92b5b9e15ae2a8af8c69a040b5c0",
+          "snapshot_path": "snapshots/lightrag-biomedical/full-pilot-00-07-v1/shard-04/graph_chunk_entity_relation.graphml",
+          "source_path": "rag_storage_shard_04/graph_chunk_entity_relation.graphml"
+        },
+        {
+          "byte_size": 71465446,
+          "role": "entity_chunks",
+          "sha256": "95945d24d40396e952a12044bab8bb7853b7152b47c60cb99b6b9b29596d3176",
+          "snapshot_path": "snapshots/lightrag-biomedical/full-pilot-00-07-v1/shard-04/kv_store_entity_chunks.json",
+          "source_path": "rag_storage_shard_04/kv_store_entity_chunks.json"
+        },
+        {
+          "byte_size": 92244494,
+          "role": "relation_chunks",
+          "sha256": "3957bb99448989965ce6f74e8f1ad44cd6386acfe7f6f24f3610fb3b52bc82ae",
+          "snapshot_path": "snapshots/lightrag-biomedical/full-pilot-00-07-v1/shard-04/kv_store_relation_chunks.json",
+          "source_path": "rag_storage_shard_04/kv_store_relation_chunks.json"
+        },
+        {
+          "byte_size": 141361245,
+          "role": "text_chunks",
+          "sha256": "6c593143c06e367ed40cca4ddd1532d7cc9a746b310db73da6fda28cb7c785a3",
+          "snapshot_path": "snapshots/lightrag-biomedical/full-pilot-00-07-v1/shard-04/kv_store_text_chunks.json",
+          "source_path": "rag_storage_shard_04/kv_store_text_chunks.json"
+        },
+        {
+          "byte_size": 131693222,
+          "role": "full_docs",
+          "sha256": "740bc9c13cf29f255994fbe578a1f95dd9e5dcc2c7efdd7545be42f9a3e4b5fa",
+          "snapshot_path": "snapshots/lightrag-biomedical/full-pilot-00-07-v1/shard-04/kv_store_full_docs.json",
+          "source_path": "rag_storage_shard_04/kv_store_full_docs.json"
+        },
+        {
+          "byte_size": 4357804,
+          "role": "doc_status",
+          "sha256": "76d59a9625693de31e36faefc75526a883b70ccad682cb93f4e0c86062e21a08",
+          "snapshot_path": "snapshots/lightrag-biomedical/full-pilot-00-07-v1/shard-04/kv_store_doc_status.json",
+          "source_path": "rag_storage_shard_04/kv_store_doc_status.json"
+        }
+      ],
+      "parse": {
+        "edge_records": null,
+        "error": null,
+        "node_records": null,
+        "status": "not_parsed"
+      },
+      "shard_id": "04",
+      "snapshot_id": "02ad158bbff127b938e9"
+    },
+    {
+      "created_at": "2026-11-21T10:31:18.402103Z",
+      "dataset_id": "lightrag-biomedical",
+      "files": [
+        {
+          "byte_size": 430532608,
+          "role": "graph",
+          "sha256": "520589e4c6a04d7b5ba19462a38067b11c2165ddccaf415e07a2d93bc0a9505c",
+          "snapshot_path": "snapshots/lightrag-biomedical/full-pilot-00-07-v1/shard-05/graph_chunk_entity_relation.graphml",
+          "source_path": "rag_storage_shard_05/graph_chunk_entity_relation.graphml"
+        },
+        {
+          "byte_size": 84680891,
+          "role": "entity_chunks",
+          "sha256": "25cbbb7bc403c1eec0b370286074153832a52f36f4bb20a7e2c988096b572bc8",
+          "snapshot_path": "snapshots/lightrag-biomedical/full-pilot-00-07-v1/shard-05/kv_store_entity_chunks.json",
+          "source_path": "rag_storage_shard_05/kv_store_entity_chunks.json"
+        },
+        {
+          "byte_size": 108714751,
+          "role": "relation_chunks",
+          "sha256": "7ac14551cf0964b186adbad64e3a2ead2613c2ea35e801b4bde2716c5f970c8a",
+          "snapshot_path": "snapshots/lightrag-biomedical/full-pilot-00-07-v1/shard-05/kv_store_relation_chunks.json",
+          "source_path": "rag_storage_shard_05/kv_store_relation_chunks.json"
+        },
+        {
+          "byte_size": 142226718,
+          "role": "text_chunks",
+          "sha256": "52e9a5481a125c79f19c24c31885095edfd4caff9abf1f88b37d07dc52900832",
+          "snapshot_path": "snapshots/lightrag-biomedical/full-pilot-00-07-v1/shard-05/kv_store_text_chunks.json",
+          "source_path": "rag_storage_shard_05/kv_store_text_chunks.json"
+        },
+        {
+          "byte_size": 131686869,
+          "role": "full_docs",
+          "sha256": "d0016b68d886323e1fcc496ea9cf501e5dbc1e34f7d09555b2498bdbd780a3ab",
+          "snapshot_path": "snapshots/lightrag-biomedical/full-pilot-00-07-v1/shard-05/kv_store_full_docs.json",
+          "source_path": "rag_storage_shard_05/kv_store_full_docs.json"
+        },
+        {
+          "byte_size": 4889272,
+          "role": "doc_status",
+          "sha256": "57f3d0fcabbf7676a2f5335f79cc3b87a3d9784575279cbc9bd1415298337b4d",
+          "snapshot_path": "snapshots/lightrag-biomedical/full-pilot-00-07-v1/shard-05/kv_store_doc_status.json",
+          "source_path": "rag_storage_shard_05/kv_store_doc_status.json"
+        }
+      ],
+      "parse": {
+        "edge_records": null,
+        "error": null,
+        "node_records": null,
+        "status": "not_parsed"
+      },
+      "shard_id": "05",
+      "snapshot_id": "38a87debe08540b1171c"
+    },
+    {
+      "created_at": "2026-11-21T10:31:18.402103Z",
+      "dataset_id": "lightrag-biomedical",
+      "files": [
+        {
+          "byte_size": 424656380,
+          "role": "graph",
+          "sha256": "acdbdc7578e9dbefe4ee500e4bfa2adc1c67df79255e4291d3e707cbedf9cff3",
+          "snapshot_path": "snapshots/lightrag-biomedical/full-pilot-00-07-v1/shard-06/graph_chunk_entity_relation.graphml",
+          "source_path": "rag_storage_shard_06/graph_chunk_entity_relation.graphml"
+        },
+        {
+          "byte_size": 70752138,
+          "role": "entity_chunks",
+          "sha256": "a2ce4f9055a64968dbaebf1950201e86a0ec5a9f8acce63a5144bf071de4c93a",
+          "snapshot_path": "snapshots/lightrag-biomedical/full-pilot-00-07-v1/shard-06/kv_store_entity_chunks.json",
+          "source_path": "rag_storage_shard_06/kv_store_entity_chunks.json"
+        },
+        {
+          "byte_size": 91433868,
+          "role": "relation_chunks",
+          "sha256": "63007f7756a6e8304c8e79c03de992e36fca2f12716ae9bd714395ce9e434ec7",
+          "snapshot_path": "snapshots/lightrag-biomedical/full-pilot-00-07-v1/shard-06/kv_store_relation_chunks.json",
+          "source_path": "rag_storage_shard_06/kv_store_relation_chunks.json"
+        },
+        {
+          "byte_size": 139404591,
+          "role": "text_chunks",
+          "sha256": "a35cbd109bd2b26513ab607717d26e09c4135f1f79bcec59d30b7c873f426252",
+          "snapshot_path": "snapshots/lightrag-biomedical/full-pilot-00-07-v1/shard-06/kv_store_text_chunks.json",
+          "source_path": "rag_storage_shard_06/kv_store_text_chunks.json"
+        },
+        {
+          "byte_size": 129875899,
+          "role": "full_docs",
+          "sha256": "34f8bb8e14fedc57e12858cf8eabce474058207ba71885cbbb45ec03fe5345b7",
+          "snapshot_path": "snapshots/lightrag-biomedical/full-pilot-00-07-v1/shard-06/kv_store_full_docs.json",
+          "source_path": "rag_storage_shard_06/kv_store_full_docs.json"
+        },
+        {
+          "byte_size": 4352970,
+          "role": "doc_status",
+          "sha256": "31effb4238d951ac85ef7a2d9e979747529e4f5a37caaf378a5a7479e82f548a",
+          "snapshot_path": "snapshots/lightrag-biomedical/full-pilot-00-07-v1/shard-06/kv_store_doc_status.json",
+          "source_path": "rag_storage_shard_06/kv_store_doc_status.json"
+        }
+      ],
+      "parse": {
+        "edge_records": null,
+        "error": null,
+        "node_records": null,
+        "status": "not_parsed"
+      },
+      "shard_id": "06",
+      "snapshot_id": "274a1ae883fc93b77e85"
+    },
+    {
+      "created_at": "2026-11-21T10:31:18.402103Z",
+      "dataset_id": "lightrag-biomedical",
+      "files": [
+        {
+          "byte_size": 429867864,
+          "role": "graph",
+          "sha256": "3ce9728f138d8286bbe99d1887300dbfb269b7a91939f57aedacc9dfcd542429",
+          "snapshot_path": "snapshots/lightrag-biomedical/full-pilot-00-07-v1/shard-07/graph_chunk_entity_relation.graphml",
+          "source_path": "rag_storage_shard_07/graph_chunk_entity_relation.graphml"
+        },
+        {
+          "byte_size": 84996547,
+          "role": "entity_chunks",
+          "sha256": "89378cab7da0f1183e30683973a7eb4b3fe1b526eab964ce56b3dbf67451c865",
+          "snapshot_path": "snapshots/lightrag-biomedical/full-pilot-00-07-v1/shard-07/kv_store_entity_chunks.json",
+          "source_path": "rag_storage_shard_07/kv_store_entity_chunks.json"
+        },
+        {
+          "byte_size": 108501683,
+          "role": "relation_chunks",
+          "sha256": "057ffdd3cf58c2aebd7b8a75ad1eb98aa4322387fed389153a60813638afdce7",
+          "snapshot_path": "snapshots/lightrag-biomedical/full-pilot-00-07-v1/shard-07/kv_store_relation_chunks.json",
+          "source_path": "rag_storage_shard_07/kv_store_relation_chunks.json"
+        },
+        {
+          "byte_size": 141932775,
+          "role": "text_chunks",
+          "sha256": "3b0fd2eea173dfd429f5e9af2ee7f01dc1dfe623945d2cb0a464dfbd4777cb69",
+          "snapshot_path": "snapshots/lightrag-biomedical/full-pilot-00-07-v1/shard-07/kv_store_text_chunks.json",
+          "source_path": "rag_storage_shard_07/kv_store_text_chunks.json"
+        },
+        {
+          "byte_size": 131373847,
+          "role": "full_docs",
+          "sha256": "8736fbb21e60c72bf8b100b93a292b5643680c0d94092ecc6caf556cfdfee47e",
+          "snapshot_path": "snapshots/lightrag-biomedical/full-pilot-00-07-v1/shard-07/kv_store_full_docs.json",
+          "source_path": "rag_storage_shard_07/kv_store_full_docs.json"
+        },
+        {
+          "byte_size": 4888392,
+          "role": "doc_status",
+          "sha256": "73d73ebc0ca58c05ff33966b9d69bef7d45c40d25bf6160e1649b13a113faa5f",
+          "snapshot_path": "snapshots/lightrag-biomedical/full-pilot-00-07-v1/shard-07/kv_store_doc_status.json",
+          "source_path": "rag_storage_shard_07/kv_store_doc_status.json"
+        }
+      ],
+      "parse": {
+        "edge_records": null,
+        "error": null,
+        "node_records": null,
+        "status": "not_parsed"
+      },
+      "shard_id": "07",
+      "snapshot_id": "3cf5c5bca616316ce810"
+    }
+  ],
+  "snapshot_id": "full-pilot-00-07-v1",
+  "source_set": {
+    "byte_size": 7183034573,
+    "file_count": 48,
+    "sha256": "f78295d5d16b29da7f2eb79c4106109be701c8aea133aeaea9a7e0e36583a1e2"
+  },
+  "upstream": {
+    "config_sha256": null,
+    "version": "lightrag-main-shards-00-07-2026-11-21"
+  },
+  "vector_stores": []
+}

@@ -286,6 +286,10 @@ docker compose exec -T api kgctl verify \
 `verification/<run>/`。首次发布会匹配 Manifest 和 build-report，非默认构建路径
 使用 `--build-report` 指定。
 
+全量多分片台账超过约 1 GiB 时，为 API/CLI 容器显式设置
+`LGP_DUCKDB_MEMORY_LIMIT`（例如 `16GB`）和 `LGP_DUCKDB_THREADS`（例如 `8`）。
+这两个参数只调整 DuckDB 的资源上限，不会跳过批次、采样或改变核验口径。
+
 下面的命令持有台账排他锁，独立重跑整图核验。只有本次报告为 `PASSED` 时才发布。
 中断后可重复运行同一命令，重新校验、补齐发布状态并解除读取门禁。
 

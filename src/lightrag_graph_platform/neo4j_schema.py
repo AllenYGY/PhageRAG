@@ -138,12 +138,19 @@ async def _backfill_normalized_fields(driver: AsyncDriver, database: str) -> Non
             MATCH (e:Entity)
             WHERE e.normalized_source_id IS NULL
                OR e.normalized_name IS NULL
+               OR e.normalized_source_id CONTAINS 'ς'
+               OR e.normalized_name CONTAINS 'ς'
             WITH e LIMIT 10000
-            SET e.normalized_source_id = coalesce(
+            SET e.normalized_source_id = replace(
+                  coalesce(
                     e.normalized_source_id,
                     toLower(coalesce(e.source_id, ''))
+                  ),
+                  'ς',
+                  'σ'
                 ),
-                e.normalized_name = coalesce(
+                e.normalized_name = replace(
+                  coalesce(
                     e.normalized_name,
                     toLower(
                       CASE
@@ -151,6 +158,9 @@ async def _backfill_normalized_fields(driver: AsyncDriver, database: str) -> Non
                         ELSE e.name
                       END
                     )
+                  ),
+                  'ς',
+                  'σ'
                 )
             RETURN count(e) AS updated
             """,

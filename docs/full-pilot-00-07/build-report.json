@@ -1,0 +1,50 @@
+{
+  "completed_at": "2026-11-21T11:51:59.520553Z",
+  "conflicts": {
+    "edge_conflicts": 134959,
+    "entity_conflicts": 311444
+  },
+  "counts": {
+    "dangling_edges": 0,
+    "degree_one_nodes": 748980,
+    "duplicate_edges_removed": 231953,
+    "edges": 3103803,
+    "evidence_refs": 9084438,
+    "isolated_nodes": 308938,
+    "nodes": 1638436,
+    "unresolved_refs": 0,
+    "vector_entities": 0,
+    "vector_records": 0
+  },
+  "dataset_id": "lightrag-biomedical",
+  "evidence": {
+    "complete": 5721230,
+    "empty": 0,
+    "fallback": 0,
+    "missing": 0,
+    "resolved": 9084438,
+    "unresolved": 0
+  },
+  "evidence_diagnostics": [],
+  "imports": {
+    "aliases_csv": "/app/var/graph-build/neo4j-import/aliases.csv",
+    "edge_conflicts_csv": "/app/var/graph-build/neo4j-import/edge-conflicts.csv",
+    "entities_csv": "/app/var/graph-build/neo4j-import/entities.csv",
+    "entity_conflicts_csv": "/app/var/graph-build/neo4j-import/entity-conflicts.csv",
+    "ledger": "/app/var/lightrag-ledger.duckdb",
+    "relationships_csv": "/app/var/graph-build/neo4j-import/relationships.csv"
+  },
+  "output_directory": "/app/var/graph-build",
+  "shards": [
+    "00",
+    "01",
+    "02",
+    "03",
+    "04",
+    "05",
+    "06",
+    "07"
+  ],
+  "snapshot_id": "full-pilot-00-07-v1",
+  "started_at": "2026-11-21T11:18:23.523036Z"
+}

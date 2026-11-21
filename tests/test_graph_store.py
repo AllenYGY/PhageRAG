@@ -107,7 +107,7 @@ def test_hub_neighbors_are_limited_and_cursor_paginated() -> None:
         parameters: dict[str, Any] | None = None,
     ) -> list[dict[str, Any]]:
         params = parameters or {}
-        if "RETURN properties(e) AS entity" in query:
+        if "WHERE e.id = $identifier" in query:
             return [{"entity": _entity("hub", degree=500)}]
         if "MATCH (e)-[r:RELATED_TO]-(n:Entity" in query:
             observations.append(dict(params))
@@ -175,19 +175,22 @@ def test_hub_neighbors_are_limited_and_cursor_paginated() -> None:
 def test_batched_neighbors_preserve_source_order_and_missing_entities() -> None:
     store = GraphStore(Settings(neo4j_password=SecretStr("test")))
     observations: list[dict[str, Any]] = []
+    captured_queries: list[str] = []
 
     async def fake_rows(
         query: str,
         parameters: dict[str, Any] | None = None,
     ) -> list[dict[str, Any]]:
         params = parameters or {}
+        captured_queries.append(query)
         observations.append(dict(params))
         if "WHERE e.id IN $entity_ids" in query:
-            return [{"entity": _entity("hub", degree=2)}]
+            return [{"id": "e:omitted", "degree": 9}, {"id": "e:isolated", "degree": 0}]
         assert "source_node.id AS source_id" in query
         return [
             {
                 "source_id": "e:hub",
+                "source_degree": 2,
                 "entity": _entity("neighbor-1", degree=3),
                 "rank": 1,
                 "edge_key": "edge-1",
@@ -200,6 +203,7 @@ def test_batched_neighbors_preserve_source_order_and_missing_entities() -> None:
             },
             {
                 "source_id": "e:hub",
+                "source_degree": 2,
                 "entity": _entity("neighbor-2", degree=2),
                 "rank": 0,
                 "edge_key": "edge-2",
@@ -217,11 +221,11 @@ def test_batched_neighbors_preserve_source_order_and_missing_entities() -> None:
     try:
         pages = asyncio.run(
             store.neighbors_many(
-                ["e:hub", "missing"],
+                ["e:hub", "missing", "e:omitted", "e:isolated"],
                 limit=1,
                 sort="degree",
                 query_text="",
-                known_ids=["e:hub"],
+                known_ids=["e:hub", "e:neighbor-1", "e:neighbor-2"],
                 allow_new_nodes=False,
             )
         )
@@ -229,17 +233,105 @@ def test_batched_neighbors_preserve_source_order_and_missing_entities() -> None:
         asyncio.run(store.close())
 
     assert len(observations) == 2
-    assert observations[0]["entity_ids"] == ["e:hub", "missing"]
-    assert observations[1]["entity_ids"] == ["e:hub", "missing"]
-    assert observations[1]["known_ids"] == ["e:hub"]
-    assert observations[1]["allow_new_nodes"] is False
-    assert observations[1]["fetch"] == 2
+    assert observations[0]["entity_ids"] == ["e:hub", "missing", "e:omitted", "e:isolated"]
+    assert observations[0]["known_ids"] == ["e:hub", "e:neighbor-1", "e:neighbor-2"]
+    assert observations[0]["allow_new_nodes"] is False
+    assert observations[1]["entity_ids"] == ["missing", "e:omitted", "e:isolated"]
+    assert all("properties(" not in query for query in captured_queries)
+    assert all("embedding" not in query for query in captured_queries)
+    assert observations[0]["fetch"] == 2
     assert pages[0] is not None
     assert pages[0].items[0].id == "e:neighbor-1"
     assert pages[0].next_cursor is None
     assert pages[0].truncated is True
     assert pages[0].graph_version == "v1"
     assert pages[1] is None
+    assert pages[2] is not None
+    assert pages[2].items == []
+    assert pages[2].total == 9
+    assert pages[3] is not None
+    assert pages[3].items == []
+    assert pages[3].total == 0
+
+
+def test_batched_neighbors_resolve_both_endpoints_without_entity_lookup() -> None:
+    store = GraphStore(Settings(neo4j_password=SecretStr("test")))
+    captured_queries: list[str] = []
+
+    async def fake_rows(
+        query: str,
+        parameters: dict[str, Any] | None = None,
+    ) -> list[dict[str, Any]]:
+        assert parameters is not None
+        captured_queries.append(query)
+        assert "source_node.id AS source_id" in query
+        return [
+            {
+                "source_id": "e:hub",
+                "source_degree": 7,
+                "entity": _entity("linked", degree=1),
+                "rank": 1,
+                "edge_key": "edge-1",
+                "occurrence_count": 1,
+                "evidence_count": 1,
+                "start_id": "e:hub",
+                "end_id": "e:linked",
+            },
+        ]
+
+    object.__setattr__(store, "_rows", fake_rows)
+    object.__setattr__(store, "graph_version", _async_value("v1"))
+    try:
+        pages = asyncio.run(
+            store.neighbors_many(
+                ["e:linked", "e:hub"],
+                limit=2,
+                sort="degree",
+            )
+        )
+    finally:
+        asyncio.run(store.close())
+
+    assert len(captured_queries) == 1
+    assert "source_node.id AS source_id" in captured_queries[0]
+    assert pages[0] is not None
+    assert pages[0].total == 1
+    assert pages[0].items == []
+    assert pages[1] is not None
+    assert pages[1].total == 7
+    assert [item.id for item in pages[1].items] == ["e:linked"]
+
+
+def test_batched_neighbors_reject_version_change_during_entity_lookup() -> None:
+    store = GraphStore(Settings(neo4j_password=SecretStr("test")))
+    version = "v1"
+
+    async def fake_graph_version() -> str:
+        return version
+
+    async def fake_rows(
+        query: str,
+        parameters: dict[str, Any] | None = None,
+    ) -> list[dict[str, Any]]:
+        nonlocal version
+        if "WHERE e.id IN $entity_ids" in query:
+            version = "v2"
+            return [{"id": "e:isolated", "degree": 0}]
+        assert "source_node.id AS source_id" in query
+        return []
+
+    object.__setattr__(store, "_rows", fake_rows)
+    object.__setattr__(store, "graph_version", fake_graph_version)
+    try:
+        with pytest.raises(GraphReadUnavailable) as error:
+            asyncio.run(
+                store.neighbors_many(["e:isolated"], limit=2, sort="degree")
+            )
+    finally:
+        asyncio.run(store.close())
+
+    assert error.value.status == "unavailable"
+    assert error.value.graph_version == "v2"
 
 
 def test_search_uses_only_approved_aliases() -> None:
@@ -253,12 +345,12 @@ def test_search_uses_only_approved_aliases() -> None:
             assert "rel.review_status = 'approved'" in query
             return [
                 {
-                    "entity": _entity("E. coli"),
+                    "entity": _entity("E. coli", degree=1),
                     "reason": "alias",
                     "score": 0.95,
                 }
             ]
-        if "RETURN properties(e) AS entity" in query:
+        if " AS entity" in query:
             return []
         raise AssertionError(query)
 
@@ -346,9 +438,17 @@ def test_schema_initializes_configured_vector_index() -> None:
         for statement in statements
         if "CREATE VECTOR INDEX entity_embeddings" in statement
     )
+    backfill_statement = next(
+        statement
+        for statement in statements
+        if "WITH e LIMIT 10000" in statement
+    )
     assert "FOR (e:Entity) ON e.embedding" in vector_statement
     assert "`vector.dimensions`: 1024" in vector_statement
     assert "`vector.similarity_function`: 'cosine'" in vector_statement
+    assert "e.normalized_source_id CONTAINS 'ς'" in backfill_statement
+    assert "e.normalized_name CONTAINS 'ς'" in backfill_statement
+    assert backfill_statement.count("replace(") == 2
 
 
 def test_entity_detail_includes_aliases_and_analysis_metadata() -> None:
@@ -358,7 +458,7 @@ def test_entity_detail_includes_aliases_and_analysis_metadata() -> None:
         query: str,
         parameters: dict[str, Any] | None = None,
     ) -> list[dict[str, Any]]:
-        if "RETURN properties(e) AS entity" in query:
+        if "WHERE e.id = $identifier" in query:
             entity = _entity("orphan")
             entity.update(
                 {
@@ -406,7 +506,7 @@ def test_component_and_core_subsets_clamp_query_budgets() -> None:
         parameters: dict[str, Any] | None = None,
     ) -> list[dict[str, Any]]:
         params = parameters or {}
-        if "RETURN properties(e) AS entity" in query:
+        if " AS entity" in query:
             limits.append(("nodes", int(params["limit"])))
             return [{"entity": _entity("member")}]
         if "startNode(r).id AS start" in query:
@@ -469,7 +569,7 @@ def test_neighbor_cursor_is_bound_to_version_entity_sort_and_query() -> None:
         query: str,
         parameters: dict[str, Any] | None = None,
     ) -> list[dict[str, Any]]:
-        if "RETURN properties(e) AS entity" in query:
+        if "WHERE e.id = $identifier" in query:
             return [{"entity": _entity("hub", degree=3)}]
         return [
             {
@@ -521,7 +621,7 @@ def test_path_search_clamps_and_reports_its_budget() -> None:
         parameters: dict[str, Any] | None = None,
     ) -> list[dict[str, Any]]:
         params = parameters or {}
-        if "RETURN properties(e) AS entity" in query:
+        if "WHERE e.id = $identifier" in query:
             identifier = str(params["identifier"])
             return [{"entity": _entity(identifier)}]
         if "UNWIND $frontier AS current" in query:
@@ -579,7 +679,7 @@ def test_batch_verification_reads_real_relationship_endpoints() -> None:
         query: str,
         parameters: dict[str, Any] | None = None,
     ) -> list[dict[str, Any]]:
-        if "RETURN properties(e) AS entity" in query:
+        if " AS entity" in query:
             return [{"entity": expected_entity}]
         if "UNWIND $edges AS edge" in query:
             relationship_parameters.append(dict(parameters or {}))
@@ -804,12 +904,12 @@ def test_exact_search_uses_normalized_index_without_full_scan_fallback() -> None
             ]
         if "toLower(a.alias)" in query or "db.index.fulltext.queryNodes" in query:
             return []
-        if "RETURN properties(e) AS entity" not in query:
+        if " AS entity" not in query:
             raise AssertionError(query)
         captured.append((query, dict(params)))
         return [
             {
-                "entity": _entity("E. coli"),
+                "entity": _entity("E. coli", degree=1),
                 "reason": "exact_id",
                 "score": 1.0,
             }
@@ -822,11 +922,105 @@ def test_exact_search_uses_normalized_index_without_full_scan_fallback() -> None
         asyncio.run(store.close())
 
     assert [item.match_reason for item in page.items] == ["exact_id"]
-    assert [item.degree for item in page.items] == [0]
+    assert [item.degree for item in page.items] == [1]
     assert len(captured) == 1
-    assert "e.normalized_source_id = $normalized_query" in captured[0][0]
+    normalized_query = " ".join(captured[0][0].split())
+    assert "e.normalized_source_id = $normalized_query" in normalized_query
+    assert (
+        "WHERE (e.normalized_source_id = $normalized_query "
+        "OR e.normalized_name = $normalized_query)"
+    ) in normalized_query
+    assert "properties(e)" not in normalized_query
+    assert "e.embedding" not in normalized_query
     assert "toLower(e.source_id)" not in captured[0][0]
     assert captured[0][1]["normalized_query"] == "e. coli"
+
+
+def test_only_connected_search_excludes_degree_zero_from_lookup_channels() -> None:
+    store = GraphStore(Settings(neo4j_password=SecretStr("test")))
+    captured_queries: list[str] = []
+
+    async def fake_rows(
+        query: str,
+        parameters: dict[str, Any] | None = None,
+    ) -> list[dict[str, Any]]:
+        _ = parameters
+        if "MATCH (s:GraphState {dataset_id:$dataset})" in query:
+            return [
+                {
+                    "state": {
+                        "graph_version": "v1",
+                        "sync_in_progress": False,
+                    }
+                }
+            ]
+        if " AS entity" in query:
+            captured_queries.append(query)
+            if "CASE WHEN e.normalized_source_id" in query:
+                return [
+                    {
+                        "entity": _entity("isolated", degree=0),
+                        "reason": "exact_name",
+                        "score": 1.0,
+                    },
+                    {
+                        "entity": _entity("connected", degree=1),
+                        "reason": "exact_name",
+                        "score": 0.98,
+                    },
+                ]
+            if "toLower(a.alias)" in query:
+                return [
+                    {
+                        "entity": _entity("alias-isolated", degree=0),
+                        "reason": "alias",
+                        "score": 1.0,
+                    },
+                    {
+                        "entity": _entity("alias-connected", degree=2),
+                        "reason": "alias",
+                        "score": 0.95,
+                    },
+                ]
+            if "db.index.fulltext.queryNodes" in query:
+                return [
+                    {
+                        "entity": _entity("fulltext-isolated", degree=0),
+                        "reason": "fulltext",
+                        "score": 1.0,
+                    },
+                    {
+                        "entity": _entity("fulltext-connected", degree=3),
+                        "reason": "fulltext",
+                        "score": 0.9,
+                    },
+                ]
+        raise AssertionError(query)
+
+    object.__setattr__(store, "_rows", fake_rows)
+    object.__setattr__(store, "graph_version", _async_value("v1"))
+    try:
+        general_page = asyncio.run(store.search("connected", limit=10))
+        assert len(captured_queries) == 3
+        assert all("coalesce(e.degree, 0) > 0" not in query for query in captured_queries)
+        captured_queries.clear()
+        page = asyncio.run(store.search("connected", limit=10, connected_only=True))
+    finally:
+        asyncio.run(store.close())
+
+    assert {item.source_id for item in general_page.items if item.degree == 0} == {
+        "isolated",
+        "alias-isolated",
+        "fulltext-isolated",
+    }
+    assert [item.source_id for item in page.items] == [
+        "connected",
+        "alias-connected",
+        "fulltext-connected",
+    ]
+    assert all(item.degree > 0 for item in page.items)
+    assert len(captured_queries) == 3
+    assert all("coalesce(e.degree, 0) > 0" in query for query in captured_queries)
 
 
 def test_upsert_entities_persist_normalized_lookup_fields() -> None:
@@ -847,15 +1041,24 @@ def test_upsert_entities_persist_normalized_lookup_fields() -> None:
         "name": "Escherichia Coli",
         "dataset_id": "lightrag-biomedical",
     }
+    sigma = {
+        "id": "e:sigma",
+        "source_id": "μ_Σ",
+        "name": "MATH1^IΣ^VII Mice",
+        "dataset_id": "lightrag-biomedical",
+    }
     try:
-        asyncio.run(store.upsert_entities([source]))
+        asyncio.run(store.upsert_entities([source, sigma]))
     finally:
         asyncio.run(store.close())
 
-    persisted = cast(dict[str, Any], captured[0]["rows"][0])
+    persisted_rows = cast(list[dict[str, Any]], captured[0]["rows"])
+    persisted = persisted_rows[0]
     assert persisted["source_id"] == "E. Coli"
     assert persisted["normalized_source_id"] == "e. coli"
     assert persisted["normalized_name"] == "escherichia coli"
+    assert persisted_rows[1]["normalized_source_id"] == "μ_σ"
+    assert persisted_rows[1]["normalized_name"] == "math1^iσ^vii mice"
     assert source.get("normalized_source_id") is None
 
 
@@ -875,7 +1078,7 @@ def test_neighbors_and_subsets_return_relationship_provenance() -> None:
                     }
                 }
             ]
-        if "RETURN properties(e) AS entity" in query:
+        if "WHERE e.id = $identifier" in query:
             entity = _entity("hub", degree=1)
             entity["source_shards_json"] = '["09"]'
             return [{"entity": entity}]
@@ -989,7 +1192,7 @@ def test_batch_verification_fails_closed_on_contract_field_mismatch() -> None:
         query: str,
         parameters: dict[str, Any] | None = None,
     ) -> list[dict[str, Any]]:
-        if "RETURN properties(e) AS entity" in query:
+        if " AS entity" in query:
             return [{"entity": actual_entity}]
         if "RETURN properties(r) AS relationship" in query:
             return [
@@ -1161,7 +1364,7 @@ def test_quality_audit_filters_and_keyset_pagination_are_stable() -> None:
             ]
         if "RETURN count(e)" in query:
             return [{"count": 3}]
-        if "RETURN properties(e) AS entity" in query:
+        if " AS entity" in query:
             assert "NOT (coalesce(e.evidence_status, '') IN [" in query
             assert "NOT $conflict_only OR" in query
             observations.append(dict(params))
@@ -1390,6 +1593,8 @@ def test_hybrid_search_fuses_fulltext_and_vector_recall() -> None:
 
     object.__setattr__(store, "embedding_client", FakeEmbeddingClient())
 
+    captured_queries: list[str] = []
+
     async def fake_rows(
         query: str,
         parameters: dict[str, Any] | None = None,
@@ -1404,34 +1609,43 @@ def test_hybrid_search_fuses_fulltext_and_vector_recall() -> None:
                 }
             ]
         if "db.index.fulltext.queryNodes" in query:
+            captured_queries.append(query)
             return [
                 {
-                    "entity": _entity("fulltext"),
+                    "entity": _entity("fulltext", degree=1),
                     "reason": "fulltext",
                     "score": 2.0,
                 }
             ]
         if "db.index.vector.queryNodes" in query:
+            captured_queries.append(query)
             assert parameters is not None
             assert parameters["index_name"] == "entity_embeddings"
             return [
                 {
-                    "entity": _entity("semantic"),
+                    "entity": _entity("semantic", degree=1),
                     "reason": "semantic",
                     "score": 0.9,
                 }
             ]
-        if "RETURN properties(e) AS entity" in query:
+        if " AS entity" in query:
             return []
         raise AssertionError(query)
 
     object.__setattr__(store, "_rows", fake_rows)
     object.__setattr__(store, "graph_version", _async_value("v1"))
     try:
-        page = asyncio.run(store.search("treatment evidence", limit=5))
+        page = asyncio.run(
+            store.search("treatment evidence", limit=5, connected_only=True)
+        )
     finally:
         asyncio.run(store.close())
 
     assert {item.id for item in page.items} == {"e:fulltext", "e:semantic"}
     assert {item.match_reason for item in page.items} == {"fulltext", "semantic"}
     assert page.warnings == []
+    normalized_queries = [" ".join(query.split()) for query in captured_queries]
+    assert len(normalized_queries) == 2
+    assert all("coalesce(e.degree, 0) > 0" in query for query in normalized_queries)
+    assert all("properties(e)" not in query for query in normalized_queries)
+    assert all("e.embedding" not in query for query in normalized_queries)

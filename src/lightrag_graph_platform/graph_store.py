@@ -43,6 +43,29 @@ from lightrag_graph_platform.semantic import (
     reciprocal_rank_fusion,
 )
 
+_ENTITY_SEARCH_PROJECTION = """{
+    id: e.id,
+    source_id: e.source_id,
+    name: e.name,
+    entity_type: e.entity_type,
+    description: e.description,
+    degree: e.degree,
+    component_id: e.component_id,
+    community_id: e.community_id,
+    source_shards_json: e.source_shards_json,
+    evidence_count: e.evidence_count
+}"""
+
+_ENTITY_NEIGHBOR_PROJECTION = """{
+    id: n.id,
+    source_id: n.source_id,
+    name: n.name,
+    entity_type: n.entity_type,
+    degree: n.degree,
+    source_shards_json: n.source_shards_json,
+    evidence_count: n.evidence_count
+}"""
+
 
 class GraphReadUnavailable(RuntimeError):
     """Typed condition raised while graph reads cannot safely proceed."""
@@ -285,6 +308,7 @@ class GraphStore:
         limit: int,
         include_alias: bool = True,
         profile: bool = False,
+        connected_only: bool = False,
     ) -> SearchPage:
         query = query.strip()
         if not query:
@@ -308,14 +332,16 @@ class GraphStore:
         list_weights: list[float] = []
         warnings: list[str] = []
         normalized_query = _normalize_lookup(query)
+        degree_filter = "AND coalesce(e.degree, 0) > 0" if connected_only else ""
 
         phase_started = time.perf_counter()
         exact_rows = await self._rows(
-            """
-            MATCH (e:Entity {dataset_id:$dataset})
-            WHERE e.normalized_source_id = $normalized_query
-               OR e.normalized_name = $normalized_query
-            RETURN properties(e) AS entity,
+            f"""
+            MATCH (e:Entity {{dataset_id:$dataset}})
+            WHERE (e.normalized_source_id = $normalized_query
+                   OR e.normalized_name = $normalized_query)
+              {degree_filter}
+            RETURN {_ENTITY_SEARCH_PROJECTION} AS entity,
                    CASE WHEN e.normalized_source_id = $normalized_query
                         THEN 'exact_id' ELSE 'exact_name' END AS reason,
                    CASE WHEN e.normalized_source_id = $normalized_query
@@ -325,7 +351,9 @@ class GraphStore:
             """,
             {"normalized_query": normalized_query, "limit": candidate_limit},
         )
-        exact_ids = self._collect_search_candidates(exact_rows, candidates, reasons)
+        exact_ids = self._collect_search_candidates(
+            exact_rows, candidates, reasons, connected_only=connected_only
+        )
         profiler.record(
             "exact_lookup",
             phase_started,
@@ -344,18 +372,22 @@ class GraphStore:
         if include_alias:
             phase_started = time.perf_counter()
             alias_rows = await self._rows(
-                """
-                MATCH (e:Entity {dataset_id:$dataset})-[rel:HAS_ALIAS]->(a:EntityAlias)
+                f"""
+                MATCH (e:Entity {{dataset_id:$dataset}})
+                      -[rel:HAS_ALIAS]->(a:EntityAlias)
                 WHERE rel.review_status = 'approved'
                   AND toLower(a.alias) = toLower($query)
-                RETURN properties(e) AS entity, 'alias' AS reason,
+                  {degree_filter}
+                RETURN {_ENTITY_SEARCH_PROJECTION} AS entity, 'alias' AS reason,
                        coalesce(rel.confidence, 0.9) AS score
                 ORDER BY score DESC, e.degree DESC, e.id
                 LIMIT $limit
                 """,
                 {"query": query, "limit": candidate_limit},
             )
-            alias_ids = self._collect_search_candidates(alias_rows, candidates, reasons)
+            alias_ids = self._collect_search_candidates(
+                alias_rows, candidates, reasons, connected_only=connected_only
+            )
             profiler.record(
                 "alias_lookup",
                 phase_started,
@@ -371,11 +403,14 @@ class GraphStore:
         if len(candidates) < candidate_limit:
             phase_started = time.perf_counter()
             fulltext_rows = await self._rows(
-                """
+                f"""
                 CALL db.index.fulltext.queryNodes('entity_search', $query)
                 YIELD node AS e, score
                 WHERE e.dataset_id = $dataset
-                RETURN properties(e) AS entity, 'fulltext' AS reason, score
+                  {degree_filter}
+                RETURN {_ENTITY_SEARCH_PROJECTION} AS entity,
+                       'fulltext' AS reason,
+                       score
                 ORDER BY score DESC, e.degree DESC, e.id
                 LIMIT $limit
                 """,
@@ -385,6 +420,7 @@ class GraphStore:
                 fulltext_rows,
                 candidates,
                 reasons,
+                connected_only=connected_only,
             )
             profiler.record(
                 "fulltext_lookup",
@@ -413,13 +449,16 @@ class GraphStore:
                 try:
                     embedding = await self.embedding_client.embed_query(query)
                     semantic_rows = await self._rows(
-                        """
+                        f"""
                         CALL db.index.vector.queryNodes(
                           $index_name, $top_k, $embedding
                         )
                         YIELD node AS e, score
                         WHERE e:Entity AND e.dataset_id = $dataset
-                        RETURN properties(e) AS entity, 'semantic' AS reason, score
+                          {degree_filter}
+                        RETURN {_ENTITY_SEARCH_PROJECTION} AS entity,
+                               'semantic' AS reason,
+                               score
                         ORDER BY score DESC, e.degree DESC, e.id
                         LIMIT $limit
                         """,
@@ -434,6 +473,7 @@ class GraphStore:
                         semantic_rows,
                         candidates,
                         reasons,
+                        connected_only=connected_only,
                     )
                     if semantic_ids:
                         ranked_lists.append(semantic_ids)
@@ -839,22 +879,6 @@ class GraphStore:
         normalized_query = query_text.strip()
         rank_expression, descending = _neighbor_rank(normalized_sort, normalized_query)
         order_direction = "DESC" if descending else "ASC"
-        entity_rows = await self._rows(
-            """
-            MATCH (e:Entity {dataset_id:$dataset})
-            WHERE e.id IN $entity_ids
-            RETURN properties(e) AS entity
-            """,
-            {
-                "entity_ids": identifiers,
-            },
-        )
-        entities_by_id = {
-            str(cast(dict[str, Any], row["entity"])["id"]): cast(
-                dict[str, Any], row["entity"]
-            )
-            for row in entity_rows
-        }
         rows = await self._rows(
             f"""
             MATCH (a:Entity {{dataset_id:$dataset}})-[r:RELATED_TO]-
@@ -871,12 +895,13 @@ class GraphStore:
                  END AS neighbor,
                  r
             WHERE $allow_new_nodes OR neighbor.id IN $known_ids
-            WITH source_node.id AS source_id, neighbor AS n, r
-            WITH source_id, n, r, {rank_expression} AS rank
+            WITH source_node.id AS source_id, source_node.degree AS source_degree,
+                 neighbor AS n, r
+            WITH source_id, source_degree, n, r, {rank_expression} AS rank
             ORDER BY source_id, rank {order_direction}, n.id
             LIMIT $fetch
-            RETURN source_id,
-                   properties(n) AS entity, rank,
+            RETURN source_id, source_degree,
+                   {_ENTITY_NEIGHBOR_PROJECTION} AS entity, rank,
                    r.edge_key AS edge_key,
                    coalesce(r.description, '') AS relationship_description,
                    coalesce(r.occurrence_count, 0) AS occurrence_count,
@@ -897,15 +922,42 @@ class GraphStore:
         rows_by_source: dict[str, list[dict[str, Any]]] = {
             identifier: [] for identifier in identifiers
         }
+        degrees: dict[str, int] = {}
         for row in rows:
             source_id = str(row["source_id"])
             if source_id in rows_by_source:
                 rows_by_source[source_id].append(row)
+                degrees[source_id] = int(row["source_degree"] or 0)
+            neighbor = cast(dict[str, Any], row["entity"])
+            neighbor_id = str(neighbor["id"])
+            if neighbor_id in rows_by_source:
+                degrees[neighbor_id] = int(neighbor.get("degree") or 0)
+        # The relationship budget can omit an existing frontier entity.
+        unresolved_ids = [
+            identifier for identifier in rows_by_source if identifier not in degrees
+        ]
+        if unresolved_ids:
+            entity_rows = await self._rows(
+                """
+                MATCH (e:Entity {dataset_id:$dataset})
+                WHERE e.id IN $entity_ids
+                RETURN e.id AS id, e.degree AS degree
+                """,
+                {"entity_ids": unresolved_ids},
+            )
+            degrees.update({str(row["id"]): int(row["degree"] or 0) for row in entity_rows})
+        version_after_reads = await self.graph_version()
+        if version_after_reads != graph_version:
+            raise GraphReadUnavailable(
+                status="unavailable",
+                graph_version=version_after_reads,
+                detail="published graph changed during batched neighbor expansion",
+            )
         batch_truncated = len(rows) > limit
         pages: list[NeighborPage | None] = []
         for identifier in identifiers:
-            entity = entities_by_id.get(identifier)
-            if entity is None:
+            degree = degrees.get(identifier)
+            if degree is None:
                 pages.append(None)
                 continue
             neighbor_rows = rows_by_source[identifier][:limit]
@@ -913,10 +965,10 @@ class GraphStore:
                 NeighborPage(
                     items=[
                         _neighbor_summary_from_row(neighbor_row)
-                        for neighbor_row in neighbor_rows[:limit]
+                        for neighbor_row in neighbor_rows
                     ],
                     next_cursor=None,
-                    total=int(entity.get("degree") or 0),
+                    total=degree,
                     graph_version=graph_version,
                     truncated=batch_truncated,
                 )
@@ -2279,10 +2331,14 @@ class GraphStore:
             str,
             Literal["exact_id", "exact_name", "alias", "fulltext", "semantic"],
         ],
+        *,
+        connected_only: bool,
     ) -> list[str]:
         entity_ids: list[str] = []
         for row in rows:
             entity = _entity_dict(cast(dict[str, Any], row["entity"]))
+            if connected_only and int(entity.get("degree") or 0) <= 0:
+                continue
             entity_id = str(entity["id"])
             if entity_id in entity_ids:
                 continue
@@ -2351,7 +2407,9 @@ def _optional_int(value: object) -> int | None:
 
 
 def _normalize_lookup(value: str) -> str:
-    return value.lower()
+    # Neo4j's toLower canonicalizes Greek capital sigma to standard sigma (σ),
+    # while Python's context-sensitive lower() can emit final sigma (ς).
+    return value.lower().replace("\u03c2", "\u03c3")
 
 
 def _schema_warning_blocks_readiness(warning: str) -> bool:

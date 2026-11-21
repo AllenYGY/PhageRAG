@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from conftest import write_store
+from conftest import write_json, write_store
 
 from lightrag_graph_platform.build import build_snapshot
 from lightrag_graph_platform.identity import edge_key, entity_key
@@ -18,6 +18,7 @@ from lightrag_graph_platform.ledger import (
     MAX_INCREMENTAL_EXPORT_KEYS,
     Ledger,
     LedgerLockBusyError,
+    duckdb_resource_settings,
 )
 from lightrag_graph_platform.models import AliasRecord, ChangeSet, SnapshotManifest
 from lightrag_graph_platform.snapshot import (
@@ -127,6 +128,25 @@ def test_readers_share_the_file_lock_across_processes(tmp_path: Path) -> None:
             process.terminate()
             process.join(5)
     assert process.exitcode == 0
+
+
+def test_ledger_rejects_invalid_duckdb_resource_settings(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    for memory_limit in ("many", "", "42"):
+        monkeypatch.setenv("LGP_DUCKDB_MEMORY_LIMIT", memory_limit)
+        with pytest.raises(ValueError, match="LGP_DUCKDB_MEMORY_LIMIT"):
+            Ledger(tmp_path / "memory.duckdb")
+
+    monkeypatch.delenv("LGP_DUCKDB_MEMORY_LIMIT")
+    for threads in ("0", "²"):
+        monkeypatch.setenv("LGP_DUCKDB_THREADS", threads)
+        with pytest.raises(ValueError, match="LGP_DUCKDB_THREADS"):
+            Ledger(tmp_path / "threads.duckdb")
+
+    monkeypatch.setenv("LGP_DUCKDB_MEMORY_LIMIT", "16GB")
+    monkeypatch.setenv("LGP_DUCKDB_THREADS", "8")
+    assert duckdb_resource_settings() == ("16GB", 8)
 
 
 def test_writer_cannot_overlap_a_reader_across_processes(tmp_path: Path) -> None:
@@ -323,6 +343,89 @@ def test_rebuilding_same_snapshot_preserves_verified_batch_state(
         assert rebuilt_count == batch_count
     finally:
         ledger.close()
+
+
+def test_initial_snapshot_records_only_added_change_items(
+    tmp_path: Path, two_shard_store: Path
+) -> None:
+    manifest = create_snapshot(two_shard_store, tmp_path / "lake", "dataset", ("00", "01"))
+    ledger_path = tmp_path / "output" / "ledger.duckdb"
+    build_snapshot(manifest, tmp_path / "output", ledger_path)
+
+    ledger = Ledger(ledger_path, read_only=True)
+    try:
+        rows = ledger.connection.execute(
+            """
+            SELECT change_kind, count(*)
+            FROM change_batch_items
+            GROUP BY change_kind
+            ORDER BY change_kind
+            """
+        ).fetchall()
+    finally:
+        ledger.close()
+
+    assert [row[0] for row in rows] == ["added"]
+    assert int(rows[0][1]) > 0
+
+
+@pytest.mark.parametrize("exact_legacy_payload", [True, False], ids=["exact", "mismatch"])
+def test_initial_build_reuses_only_exact_legacy_batch(
+    tmp_path: Path, two_shard_store: Path, exact_legacy_payload: bool
+) -> None:
+    write_json(
+        two_shard_store / "rag_storage_shard_00" / "kv_store_entity_chunks.json",
+        {
+            "A": {"chunk_ids": ["chunk-a", "chunk-missing"], "count": 2},
+            "B": {"chunk_ids": [], "count": 0},
+        },
+    )
+    manifest = create_snapshot(two_shard_store, tmp_path / "lake", "dataset", ("00",))
+    output = tmp_path / "output"
+    output.mkdir()
+    ledger_path = output / "ledger.duckdb"
+    key_a, key_b, key_c = (entity_key("dataset", name) for name in ("A", "B", "C"))
+    relation = edge_key("dataset", key_a, key_b)
+    added = tuple(sorted((key_a, key_b, key_c)))
+    changed = tuple(sorted((key_a, key_c))) if exact_legacy_payload else added
+    legacy = ChangeSet(
+        dataset_id="dataset",
+        shard_id="00",
+        previous_snapshot_id=None,
+        snapshot_id=manifest.shards[0].snapshot_id,
+        added_entity_keys=added,
+        added_edge_keys=(relation,),
+        changed_entity_keys=changed,
+        changed_edge_keys=(relation,),
+    )
+    with Ledger(ledger_path) as ledger:
+        batch_id = ledger.record_change_batch(
+            legacy,
+            exporter_version=manifest.exporter_version,
+            created_at=datetime(2026, 1, 1, tzinfo=UTC),
+        )
+
+    if exact_legacy_payload:
+        build_snapshot(manifest, output, ledger_path)
+    else:
+        with pytest.raises(ValueError, match="payload hash does not match"):
+            build_snapshot(manifest, output, ledger_path)
+
+    with Ledger(ledger_path, read_only=True) as ledger:
+        assert ledger.pending_batches("dataset") == [batch_id]
+        items = ledger.connection.execute(
+            """
+            SELECT object_kind, change_kind, object_key
+            FROM change_batch_items WHERE batch_id = ? ORDER BY sequence
+            """,
+            [batch_id],
+        ).fetchall()
+    assert items == [
+        *(("entity", "added", key) for key in added),
+        *(("entity", "changed", key) for key in changed),
+        ("relation", "added", relation),
+        ("relation", "changed", relation),
+    ]
 
 
 def test_build_rejects_a_different_pending_graph_version(
