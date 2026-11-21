@@ -1,0 +1,15 @@
+{
+  "dataset_id": "lightrag-biomedical",
+  "graph_version": "final-pilot-06-v1",
+  "analysis_version": "b0c20961b3d543a8fdaf",
+  "started_at": "2026-11-20T07:13:35.447994Z",
+  "completed_at": "2026-11-20T07:13:44.415124Z",
+  "nodes": 290075,
+  "edges": 407568,
+  "isolated_nodes": 55521,
+  "component_count": 65477,
+  "largest_component_nodes": 208469,
+  "max_core_number": 20,
+  "community_count": 584,
+  "output_directory": "/app/var/analytics/b0c20961b3d543a8fdaf"
+}

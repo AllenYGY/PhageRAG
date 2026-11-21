@@ -1,0 +1,74 @@
+{
+  "actual_edges": 407568,
+  "actual_nodes": 290075,
+  "baseline_matches": true,
+  "batch_size": 1000,
+  "build_report": {
+    "matches": true,
+    "path": "/app/var/graph-build/neo4j-import/build-report.json",
+    "sha256": "7b1fc102a4442cfe8f3465b148169f817f09bde0aa7a3162bc73acb0ae59c784"
+  },
+  "concurrency": 1,
+  "container_memory_peak_bytes": 1400107008,
+  "database": {
+    "id": "63CA93196565A91233C0A88552811F67A8C969A902D8CF3124EBFC914F1A4BC7",
+    "name": "neo4j"
+  },
+  "dataset_id": "lightrag-biomedical",
+  "duckdb_memory_limit": "2GiB",
+  "duckdb_threads": 2,
+  "duration_seconds": 166.086,
+  "edge_mismatches": 0,
+  "edge_missing": 0,
+  "edge_scanned": 407568,
+  "edge_surplus_records": 0,
+  "edges_match": true,
+  "ended_at": "2026-11-20T07:09:56.135459+00:00",
+  "entity_mismatches": 0,
+  "entity_missing": 0,
+  "entity_scanned": 290075,
+  "entity_surplus_records": 0,
+  "exit_code": 0,
+  "expected_edges": 407568,
+  "expected_nodes": 290075,
+  "graph_version": "final-pilot-06-v1",
+  "ledger_counts": {
+    "dangling_edges": 0,
+    "degree_one_nodes": 136871,
+    "duplicate_edges_removed": 0,
+    "edges": 407568,
+    "evidence_refs": 1110335,
+    "isolated_nodes": 55521,
+    "nodes": 290075,
+    "unresolved_refs": 0,
+    "vector_entities": 290069,
+    "vector_records": 290069
+  },
+  "mismatches_path": "/app/var/verification/20261120T070710-0bef0abcf3c3/mismatches.jsonl",
+  "nodes_match": true,
+  "per_record_graph_version_checked": true,
+  "process_cpu_seconds": 170.009,
+  "process_peak_rss_bytes": 1438875648,
+  "progress_path": "/app/var/verification/20261120T070710-0bef0abcf3c3/progress.jsonl",
+  "projection_sha256": "e7e8972b5a1a410a977ca9357267fc171e3895f7499b85a0b2f5b010d7625559",
+  "report_path": "/app/var/verification/20261120T070710-0bef0abcf3c3/verification_report.json",
+  "snapshots": [
+    {
+      "graph_sha256": "acdbdc7578e9dbefe4ee500e4bfa2adc1c67df79255e4291d3e707cbedf9cff3",
+      "manifest_id": "final-pilot-06-v1",
+      "manifest_path": "/app/var/lake/manifests/lightrag-biomedical/final-pilot-06-v1.json",
+      "manifest_sha256": "9c5afca1698c456a2464559e6de9764eb686a2cc25ee01e1596b17fec56488d8",
+      "shard": "06",
+      "snapshot_id": "274a1ae883fc93b77e85"
+    }
+  ],
+  "started_at": "2026-11-20T07:07:10.049097+00:00",
+  "status": "PASSED",
+  "verified": true,
+  "verifier_sha256": {
+    "cli.py": "8e7bba4f61d49245cd0ef6412d2e68f2a2b1e4e60e629890d8330836da9b2c0e",
+    "graph_store.py": "22ef05a794f5de7b204d283f700bf77609081175e83dc8b72e090ab1c32b06c0",
+    "ledger.py": "c9686b0cbfb3bd902b10b8e188939c7c2ba35e41212bd81bd561b7b67d4f3c87",
+    "verification.py": "a15e633d053d4191af63764b90b9518faccbf43fcaa806f575e5de6cadd67d28"
+  }
+}

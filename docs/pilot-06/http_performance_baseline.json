@@ -1,0 +1,192 @@
+{
+  "schema_version": 1,
+  "status": "complete",
+  "started_at_utc": "2026-11-20T13:40:13.287875+00:00",
+  "finished_at_utc": "2026-11-20T13:49:28.782811+00:00",
+  "reproduce_from_repo_root": ".venv/bin/python scripts/deployment/benchmark_pilot_http.py --samples 100 --output docs/pilot-06/http_performance_baseline.json",
+  "environment": {
+    "origin": "http://127.0.0.1:19680",
+    "transport": "Existing loopback SSH tunnel, HTTP/1.1, pooled connections",
+    "client_os": "Darwin",
+    "client_os_release": "27.2.0",
+    "client_arch": "arm64",
+    "python_version": "3.12.14",
+    "httpx_version": "0.28.1",
+    "graph_version": "final-pilot-06-v1",
+    "auth": "No credentials sent"
+  },
+  "method": {
+    "http_method": "GET",
+    "samples_per_scenario_per_mode": 100,
+    "warmup_requests_per_scenario_per_mode": 4,
+    "pace_seconds_per_request": 0.55,
+    "max_in_flight": 2,
+    "timeout_seconds": 5.0,
+    "stop_after_request_seconds": {
+      "exact_search": 2.5,
+      "other_routes": 2.0
+    },
+    "exact_search_pair_stagger_seconds": 0.55,
+    "exact_search_minimum_idle_seconds_after_batch": 0.2,
+    "stop_conditions": "Any non-200, timeout, slow request, version or shape mismatch",
+    "fixture_selection": "From overview node representatives with degree 31\u2013120 and nonempty source ID of at most 300 characters, minimize distance to degree 90 then source ID. Resolve canonical ID via /api/entity. Use source ID as search q and canonical ID for the default neighbor page.",
+    "fixture_degree": 90,
+    "latency": "Monotonic time through the tunnel to full body, before JSON parsing",
+    "percentiles": "Nearest rank, with latency rounded to 0.001 ms",
+    "bytes": "Response body length, excluding HTTP headers, requested identity encoding",
+    "cold": "Unmeasured because live cache state cannot be controlled safely.",
+    "browser_interactive": "Browser rendering and input timings are tracked separately."
+  },
+  "readiness": {
+    "before": {
+      "checked_at_utc": "2026-11-20T13:40:13.466573+00:00",
+      "http_status": 200,
+      "status": "ok",
+      "ready": true,
+      "graph_version": "final-pilot-06-v1",
+      "sync_in_progress": false
+    },
+    "after": {
+      "checked_at_utc": "2026-11-20T13:49:28.782148+00:00",
+      "http_status": 200,
+      "status": "ok",
+      "ready": true,
+      "graph_version": "final-pilot-06-v1",
+      "sync_in_progress": false
+    }
+  },
+  "results": [
+    {
+      "scenario": "exact_search",
+      "route": "/api/entities/search",
+      "mode": "serial_warm",
+      "max_in_flight": 1,
+      "samples": 100,
+      "http_status_counts": {
+        "200": 100
+      },
+      "latency_ms": {
+        "min": 1455.486,
+        "p50": 1653.759,
+        "p95": 1909.395,
+        "max": 1981.494
+      },
+      "response_body_bytes": {
+        "min": 17093,
+        "p50": 17093,
+        "p95": 17093,
+        "max": 17093
+      }
+    },
+    {
+      "scenario": "exact_search",
+      "route": "/api/entities/search",
+      "mode": "bounded_concurrent_warm",
+      "max_in_flight": 2,
+      "samples": 100,
+      "http_status_counts": {
+        "200": 100
+      },
+      "latency_ms": {
+        "min": 1437.838,
+        "p50": 1684.511,
+        "p95": 1888.312,
+        "max": 1950.053
+      },
+      "response_body_bytes": {
+        "min": 17093,
+        "p50": 17093,
+        "p95": 17093,
+        "max": 17093
+      }
+    },
+    {
+      "scenario": "default_first_neighbors",
+      "route": "/api/entities/{identifier}/neighbors",
+      "mode": "serial_warm",
+      "max_in_flight": 1,
+      "samples": 100,
+      "http_status_counts": {
+        "200": 100
+      },
+      "latency_ms": {
+        "min": 230.06,
+        "p50": 276.002,
+        "p95": 378.397,
+        "max": 431.986
+      },
+      "response_body_bytes": {
+        "min": 21858,
+        "p50": 21858,
+        "p95": 21858,
+        "max": 21858
+      }
+    },
+    {
+      "scenario": "default_first_neighbors",
+      "route": "/api/entities/{identifier}/neighbors",
+      "mode": "bounded_concurrent_warm",
+      "max_in_flight": 2,
+      "samples": 100,
+      "http_status_counts": {
+        "200": 100
+      },
+      "latency_ms": {
+        "min": 296.676,
+        "p50": 430.792,
+        "p95": 484.901,
+        "max": 582.27
+      },
+      "response_body_bytes": {
+        "min": 21858,
+        "p50": 21858,
+        "p95": 21858,
+        "max": 21858
+      }
+    },
+    {
+      "scenario": "overview_api",
+      "route": "/api/graph/overview",
+      "mode": "serial_warm",
+      "max_in_flight": 1,
+      "samples": 100,
+      "http_status_counts": {
+        "200": 100
+      },
+      "latency_ms": {
+        "min": 179.953,
+        "p50": 210.646,
+        "p95": 375.14,
+        "max": 885.004
+      },
+      "response_body_bytes": {
+        "min": 558996,
+        "p50": 558996,
+        "p95": 558996,
+        "max": 558996
+      }
+    },
+    {
+      "scenario": "overview_api",
+      "route": "/api/graph/overview",
+      "mode": "bounded_concurrent_warm",
+      "max_in_flight": 2,
+      "samples": 100,
+      "http_status_counts": {
+        "200": 100
+      },
+      "latency_ms": {
+        "min": 188.974,
+        "p50": 330.5,
+        "p95": 412.536,
+        "max": 518.518
+      },
+      "response_body_bytes": {
+        "min": 558996,
+        "p50": 558996,
+        "p95": 558996,
+        "max": 558996
+      }
+    }
+  ]
+}

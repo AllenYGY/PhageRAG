@@ -1,0 +1,410 @@
+.cursor-session,
+.quality-control-section,
+.quality-detail-card,
+.review-form {
+  min-width: 0;
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.quality-control-section,
+.quality-detail-card,
+.review-form {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+}
+
+.quality-control-section .subsection-heading,
+.review-form .subsection-heading,
+.cursor-session .result-heading,
+.quality-detail-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin: 0;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+
+.quality-control-section .subsection-heading small,
+.review-form .subsection-heading small,
+.cursor-session .result-heading small {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.cursor-session .result-heading small,
+.cursor-session .cursor-nav span,
+.cursor-session .cursor-item-subtitle,
+.quality-detail-card .entity-facts strong {
+  font-variant-numeric: tabular-nums;
+}
+
+:is(.quality-control-section, .review-form) .compact-field {
+  display: grid;
+  min-width: 0;
+  gap: 5px;
+}
+
+:is(.quality-control-section, .review-form) .compact-field > span,
+.quality-control-section .filter-fieldset legend {
+  padding: 0;
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 650;
+}
+
+:is(.quality-control-section, .review-form) .compact-field :is(input, select, textarea),
+.quality-control-section :is(.filter-chips, .filter-actions) button,
+.cursor-session .cursor-nav button,
+.review-form .review-submit {
+  box-sizing: border-box;
+  min-height: 40px;
+  padding: 7px 10px;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font: inherit;
+}
+
+:is(.quality-control-section, .review-form) .compact-field :is(input, select, textarea) {
+  width: 100%;
+  min-width: 0;
+  caret-color: var(--accent);
+}
+
+:is(.quality-control-section, .review-form) .compact-field ::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
+.review-form .compact-field textarea {
+  resize: vertical;
+}
+
+.quality-control-section .filter-fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.quality-control-section .filter-fieldset legend {
+  margin-bottom: 6px;
+}
+
+.quality-control-section .filter-chips,
+.quality-control-section .filter-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.quality-control-section .filter-actions {
+  margin-top: 2px;
+}
+
+.quality-control-section .filter-actions button {
+  min-width: 64px;
+}
+
+.quality-control-section .filter-actions .primary-action,
+.review-form .primary-action.review-submit {
+  color: var(--paper);
+  background: var(--accent);
+  border-color: var(--accent);
+  font-weight: 700;
+}
+
+:is(.quality-control-section, .review-form, .cursor-session) button:enabled {
+  cursor: pointer;
+}
+
+.quality-control-section :is(.filter-chips, .filter-actions) button:enabled:hover,
+.cursor-session .cursor-nav button:enabled:hover {
+  color: var(--accent);
+  background: var(--wash);
+  border-color: var(--accent);
+}
+
+.quality-control-section .filter-chips button[aria-pressed="true"],
+.quality-control-section .filter-chips button[aria-pressed="true"]:enabled:hover {
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+
+.quality-control-section .filter-actions .primary-action:enabled:hover,
+.review-form .primary-action.review-submit:enabled:hover {
+  color: var(--paper);
+  background: color-mix(in srgb, var(--accent) 86%, var(--ink));
+  border-color: var(--accent);
+}
+
+.quality-control-section .filter-actions button:disabled,
+.cursor-session .cursor-nav button:disabled,
+.review-form .primary-action.review-submit:disabled {
+  color: var(--muted);
+  background: var(--wash);
+  border-color: var(--line);
+  cursor: default;
+  opacity: 0.7;
+}
+
+:is(.quality-control-section, .review-form, .cursor-session)
+  :is(button, input, select, textarea, summary):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.quality-control-section .filter-disclosure {
+  border-top: 1px solid var(--line);
+}
+
+.quality-control-section .filter-disclosure summary {
+  box-sizing: border-box;
+  min-height: 40px;
+  padding: 10px 2px;
+  color: var(--ink);
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.quality-control-section .filter-disclosure summary:hover {
+  color: var(--accent);
+}
+
+.quality-control-section .filter-disclosure summary::marker {
+  color: var(--muted);
+}
+
+.quality-control-section .filter-disclosure[open] > :not(summary) {
+  margin-top: 6px;
+}
+
+:is(.quality-control-section, .review-form) .check-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+:is(.quality-control-section, .review-form) .check-field input {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.review-form .check-field:has(input:disabled) {
+  color: var(--muted);
+  cursor: default;
+}
+
+:is(.quality-control-section, .review-form) .split-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.quality-control-section .field-hint,
+.cursor-session .cursor-footnote {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.cursor-session .cursor-item-list {
+  display: grid;
+  border-top: 1px solid var(--line);
+}
+
+.cursor-session .cursor-item {
+  display: grid;
+  min-width: 0;
+  min-height: 40px;
+  gap: 4px;
+  padding: 10px 12px;
+  color: var(--ink);
+  text-align: start;
+  background: transparent;
+  border: 1px solid transparent;
+  border-bottom-color: var(--line);
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.cursor-session .cursor-item:hover {
+  background: var(--wash);
+}
+
+.cursor-session .cursor-item[aria-pressed="true"] {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+
+.cursor-session .cursor-item:focus-visible {
+  outline-offset: -3px;
+}
+
+.cursor-session :is(.cursor-item-title, .cursor-item-subtitle) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.cursor-session .cursor-item-title {
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.cursor-session .cursor-item-subtitle {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.cursor-session .reserve-empty {
+  margin: 0;
+  padding: 12px;
+  color: var(--muted);
+  background: var(--wash);
+  border-block: 1px solid var(--line);
+}
+
+.cursor-session .cursor-nav {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+}
+
+.cursor-session .cursor-nav span {
+  color: var(--muted);
+  font-size: 12px;
+  text-align: center;
+}
+
+.quality-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+}
+
+.quality-badges em,
+.cursor-session .largest-badge {
+  --badge-ink: var(--muted);
+  display: inline-block;
+  padding: 2px 6px;
+  color: var(--badge-ink);
+  background: color-mix(in srgb, var(--badge-ink) 9%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--badge-ink) 26%, var(--surface));
+  border-radius: 4px;
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 600;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+.cursor-session .largest-badge {
+  --badge-ink: var(--accent);
+  margin-inline-start: 6px;
+}
+
+.quality-badges :is(.evidence-status.resolved, .review-status.approved) {
+  --badge-ink: var(--success);
+}
+
+.quality-badges :is(.evidence-status.fallback, .evidence-status.unresolved, .review-status.needs_review) {
+  --badge-ink: var(--warning);
+}
+
+.quality-badges :is(.evidence-status.missing, .review-status.quarantined, .conflict-status) {
+  --badge-ink: var(--danger);
+}
+
+.quality-detail-card,
+.review-form {
+  margin-block: 16px;
+  padding-block: 12px;
+  border-block-start: 1px solid var(--line);
+}
+
+.quality-detail-card .entity-facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 12px;
+  margin: 0;
+  background: transparent;
+  border: 0;
+}
+
+.quality-detail-card .entity-facts > div {
+  display: grid;
+  align-content: start;
+  min-width: 0;
+  gap: 2px;
+  padding: 6px 0;
+  background: transparent;
+  border-block-end: 1px solid var(--line);
+}
+
+.quality-detail-card .entity-facts span {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.quality-detail-card .entity-facts strong {
+  color: var(--ink);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.quality-detail-card :is(.review-note-readback, .review-audit-meta) {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.quality-detail-card .review-note-readback {
+  padding: 8px 10px;
+  color: var(--ink);
+  background: var(--wash);
+  white-space: pre-wrap;
+}
+
+.quality-detail-card .review-audit-meta {
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 12px;
+}
+
+.review-form .review-quarantine {
+  align-self: end;
+}
+
+.review-form .review-submit {
+  justify-self: start;
+}
+
+.review-success {
+  margin-block-end: 12px;
+  padding: 8px 10px;
+  color: var(--success);
+  background: color-mix(in srgb, var(--success) 9%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--success) 26%, var(--surface));
+  border-radius: 6px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}

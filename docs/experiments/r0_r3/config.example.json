@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "frozen_dir": "/offline/frozen-06",
+  "hierarchy_dir": "/offline/hierarchy-06",
+  "questions": "questions.jsonl",
+  "groups": ["R0", "R1", "R2", "R3"],
+  "budgets": {
+    "context_candidates": 100,
+    "text_candidates": 50,
+    "graph_candidates": 50,
+    "context_tokens": 8000,
+    "timeout_ms": 5000
+  },
+  "r0_results": "r0-results.jsonl",
+  "r0_results_question_set_sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+}

@@ -1,0 +1,43 @@
+{
+  "dataset_id": "lightrag-biomedical",
+  "database": {
+    "id": "63CA93196565A91233C0A88552811F67A8C969A902D8CF3124EBFC914F1A4BC7",
+    "name": "neo4j"
+  },
+  "graph_version": "final-pilot-06-v1",
+  "apply": true,
+  "before": {
+    "entities": {
+      "total": 290075,
+      "legacy": 290075,
+      "invalid": 0
+    },
+    "relationships": {
+      "total": 407568,
+      "legacy": 407568,
+      "invalid": 0
+    },
+    "aliases": {
+      "total": 0,
+      "legacy": 0,
+      "invalid": 0
+    }
+  },
+  "after": {
+    "entities": {
+      "total": 290075,
+      "legacy": 0,
+      "invalid": 0
+    },
+    "relationships": {
+      "total": 407568,
+      "legacy": 0,
+      "invalid": 0
+    },
+    "aliases": {
+      "total": 0,
+      "legacy": 0,
+      "invalid": 0
+    }
+  }
+}

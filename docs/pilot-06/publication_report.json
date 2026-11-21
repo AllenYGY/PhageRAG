@@ -1,0 +1,94 @@
+{
+  "graph_version": "final-pilot-06-v1",
+  "shards": [
+    "06"
+  ],
+  "counts": {
+    "nodes": 290075,
+    "edges": 407568,
+    "isolated_nodes": 55521,
+    "degree_one_nodes": 136871,
+    "duplicate_edges_removed": 0,
+    "dangling_edges": 0,
+    "evidence_refs": 1110335,
+    "unresolved_refs": 0,
+    "vector_records": 290069,
+    "vector_entities": 290069
+  },
+  "verification": {
+    "status": "PASSED",
+    "started_at": "2026-11-20T07:10:48.885485+00:00",
+    "dataset_id": "lightrag-biomedical",
+    "graph_version": "final-pilot-06-v1",
+    "per_record_graph_version_checked": true,
+    "batch_size": 1000,
+    "concurrency": 1,
+    "duckdb_threads": 2,
+    "duckdb_memory_limit": "2GiB",
+    "report_path": "/app/var/verification/20261120T071048-c1b16a64fb33/verification_report.json",
+    "progress_path": "/app/var/verification/20261120T071048-c1b16a64fb33/progress.jsonl",
+    "mismatches_path": "/app/var/verification/20261120T071048-c1b16a64fb33/mismatches.jsonl",
+    "verifier_sha256": {
+      "verification.py": "a15e633d053d4191af63764b90b9518faccbf43fcaa806f575e5de6cadd67d28",
+      "ledger.py": "c9686b0cbfb3bd902b10b8e188939c7c2ba35e41212bd81bd561b7b67d4f3c87",
+      "graph_store.py": "03e35a73714647e71a220a7b85f8b65061d99f52e99a9f4a9e1060300800cbc3",
+      "cli.py": "8e7bba4f61d49245cd0ef6412d2e68f2a2b1e4e60e629890d8330836da9b2c0e"
+    },
+    "ledger_counts": {
+      "nodes": 290075,
+      "edges": 407568,
+      "isolated_nodes": 55521,
+      "degree_one_nodes": 136871,
+      "duplicate_edges_removed": 0,
+      "dangling_edges": 0,
+      "evidence_refs": 1110335,
+      "unresolved_refs": 0,
+      "vector_records": 290069,
+      "vector_entities": 290069
+    },
+    "baseline_matches": true,
+    "snapshots": [
+      {
+        "shard": "06",
+        "snapshot_id": "274a1ae883fc93b77e85",
+        "manifest_id": "final-pilot-06-v1",
+        "manifest_path": "/app/var/lake/manifests/lightrag-biomedical/final-pilot-06-v1.json",
+        "manifest_sha256": "9c5afca1698c456a2464559e6de9764eb686a2cc25ee01e1596b17fec56488d8",
+        "graph_sha256": "acdbdc7578e9dbefe4ee500e4bfa2adc1c67df79255e4291d3e707cbedf9cff3"
+      }
+    ],
+    "build_report": {
+      "path": "/app/var/graph-build/neo4j-import/build-report.json",
+      "sha256": "7b1fc102a4442cfe8f3465b148169f817f09bde0aa7a3162bc73acb0ae59c784",
+      "matches": true
+    },
+    "database": {
+      "id": "63CA93196565A91233C0A88552811F67A8C969A902D8CF3124EBFC914F1A4BC7",
+      "name": "neo4j"
+    },
+    "expected_nodes": 290075,
+    "actual_nodes": 290075,
+    "expected_edges": 407568,
+    "actual_edges": 407568,
+    "nodes_match": true,
+    "edges_match": true,
+    "entity_scanned": 290075,
+    "entity_mismatches": 0,
+    "entity_missing": 0,
+    "edge_scanned": 407568,
+    "edge_mismatches": 0,
+    "edge_missing": 0,
+    "projection_sha256": "e7e8972b5a1a410a977ca9357267fc171e3895f7499b85a0b2f5b010d7625559",
+    "entity_surplus_records": 0,
+    "edge_surplus_records": 0,
+    "verified": true,
+    "exit_code": 0,
+    "ended_at": "2026-11-20T07:13:32.349382+00:00",
+    "duration_seconds": 163.463,
+    "process_cpu_seconds": 168.539,
+    "process_peak_rss_bytes": 1409789952,
+    "container_memory_peak_bytes": 1370210304
+  },
+  "schema_warnings": [],
+  "previous_job_status": "failed"
+}

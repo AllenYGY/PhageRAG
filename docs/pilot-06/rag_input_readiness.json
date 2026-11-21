@@ -1,0 +1,64 @@
+{
+  "schema_version": 1,
+  "status": "BLOCKED",
+  "checked_at_utc": "2026-11-21T06:32:27Z",
+  "dataset_id": "lightrag-biomedical",
+  "graph_version": "final-pilot-06-v1",
+  "hierarchy_version": "h-d1c387656e78885d3437a582",
+  "shard_id": "06",
+  "snapshot_id": "274a1ae883fc93b77e85",
+  "frozen_manifest": {
+    "path": "var/hierarchy-06-v11/frozen-manifest.json",
+    "sha256": "e46bcd7fe6ec6ba800e4aba937c98054582bfce910db31d53cf11081de52f45a"
+  },
+  "hierarchy_manifest": {
+    "path": "var/hierarchy-06-v11/results-verified/h-d1c387656e78885d3437a582/manifest.json",
+    "sha256": "b7ae5c4f7985138f306231cec4f3e051de1de5df0fcdd36dbf10b3fcafc813e5",
+    "frozen_manifest_sha256_matches": true
+  },
+  "frozen_tables": [
+    {
+      "name": "aliases.parquet",
+      "expected_rows": 1,
+      "expected_sha256": "23b5cd707227621d0184a5f58cb5f68a4af2e25783cfac4546681de4f20e9184",
+      "present": false
+    },
+    {
+      "name": "chunks.parquet",
+      "expected_rows": 14327,
+      "expected_sha256": "b5ac85b5eddd354d806ba1d3b4f003913204952d0c3d0e14600641a300d3a11c",
+      "present": false
+    },
+    {
+      "name": "entities.parquet",
+      "expected_rows": 290075,
+      "expected_sha256": "d25db00cc131ef71e39d43f3f2cf2e6a85fe42b4d3bcdf22b83a291ad3575eef",
+      "present": false
+    },
+    {
+      "name": "evidence_refs.parquet",
+      "expected_rows": 1110335,
+      "expected_sha256": "a131d837b736a4b54313187943be492ed14d086c1a9c03dfd5d7c0ed8b5470fa",
+      "present": false
+    },
+    {
+      "name": "relationships.parquet",
+      "expected_rows": 407568,
+      "expected_sha256": "141e75c234c9a3a6ea26e1097a109088bc000526cd0a01cd9519f00062e011dd",
+      "present": false
+    }
+  ],
+  "hierarchy_frozen_manifest_copy": {
+    "required_for_existing_reader": false,
+    "present": false,
+    "compatibility": "The evaluator can fall back to the frozen directory manifest."
+  },
+  "blocking_reasons": [
+    "missing_frozen_table:aliases.parquet",
+    "missing_frozen_table:chunks.parquet",
+    "missing_frozen_table:entities.parquet",
+    "missing_frozen_table:evidence_refs.parquet",
+    "missing_frozen_table:relationships.parquet"
+  ],
+  "next_action": "Re-export the five hash-bound tables from the controlled 06 Ledger environment and verify row counts and SHA-256 before running R0-R3 or community-report generation."
+}
