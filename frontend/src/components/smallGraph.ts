@@ -218,7 +218,8 @@ function rounded(position: GraphPosition): GraphPosition {
 
 function phyllotaxisPositions(
   nodes: GraphNode[],
-  focusId?: string | null
+  focusId?: string | null,
+  aspectRatio = 1
 ): Map<string, GraphPosition> {
   const positions = new Map<string, GraphPosition>();
   const goldenAngle = Math.PI * (3 - Math.sqrt(5));
@@ -229,12 +230,13 @@ function phyllotaxisPositions(
         (right.nodes || right.degree || 0) - (left.nodes || left.degree || 0) ||
         left.id.localeCompare(right.id)
     );
-  const spacing = nodes.length <= 35 ? 1.15 : nodes.length <= 120 ? 0.92 : 0.78;
+  const spacing = nodes.length <= 35 ? 1.35 : nodes.length <= 120 ? 1.05 : 0.88;
+  const xStretch = Math.max(1, Math.min(2.4, aspectRatio));
   ordered.forEach((node, index) => {
     const radius = spacing * Math.sqrt(index + (focusId ? 1.6 : 0.8));
     const angle = index * goldenAngle;
     positions.set(node.id, {
-      x: Math.cos(angle) * radius,
+      x: Math.cos(angle) * radius * xStretch,
       y: Math.sin(angle) * radius
     });
   });
@@ -247,7 +249,8 @@ function phyllotaxisPositions(
 function resolveOverlaps(
   nodes: GraphNode[],
   positions: Map<string, GraphPosition>,
-  focusId?: string | null
+  focusId?: string | null,
+  aspectRatio = 1
 ): Map<string, GraphPosition> {
   const count = nodes.length;
   if (count <= 1) return positions;
@@ -256,10 +259,11 @@ function resolveOverlaps(
   const ys = orderedIds.map((id) => positions.get(id)?.y ?? 0);
   const radii = nodes.map((node) => {
     const weight = node.kind === "community" ? Math.max(1, node.nodes || 1) : Math.max(1, node.degree || 1);
-    return 0.24 + Math.min(0.28, Math.log2(weight + 1) * 0.022);
+    return 0.36 + Math.min(0.32, Math.log2(weight + 1) * 0.024);
   });
 
-  // Normalize coordinate span so anti-overlap thresholds are scale-consistent.
+  // Normalize coordinate span so anti-overlap thresholds are scale-consistent
+  // and preserve the container's horizontal aspect ratio.
   let minX = Infinity;
   let maxX = -Infinity;
   let minY = Infinity;
@@ -270,18 +274,22 @@ function resolveOverlaps(
     if (ys[i] < minY) minY = ys[i];
     if (ys[i] > maxY) maxY = ys[i];
   }
-  const currentSpan = Math.max(maxX - minX, maxY - minY, 0.001);
-  const targetSpan = Math.max(2.6, 1.15 * Math.sqrt(count));
-  const scale = targetSpan / currentSpan;
+  const spanX = Math.max(maxX - minX, 0.001);
+  const spanY = Math.max(maxY - minY, 0.001);
+  const targetY = Math.max(3.2, 1.35 * Math.sqrt(count));
+  const xStretch = Math.max(1, Math.min(2.4, aspectRatio));
+  const targetX = targetY * xStretch;
+  const scaleX = targetX / spanX;
+  const scaleY = targetY / spanY;
   const cx = focusId && positions.has(focusId) ? positions.get(focusId)!.x : (minX + maxX) / 2;
   const cy = focusId && positions.has(focusId) ? positions.get(focusId)!.y : (minY + maxY) / 2;
   for (let i = 0; i < count; i += 1) {
-    xs[i] = (xs[i] - cx) * scale;
-    ys[i] = (ys[i] - cy) * scale;
+    xs[i] = (xs[i] - cx) * scaleX;
+    ys[i] = (ys[i] - cy) * scaleY;
   }
 
   const focusIndex = focusId ? orderedIds.indexOf(focusId) : -1;
-  const iterations = count <= 100 ? 36 : count <= 300 ? 24 : 16;
+  const iterations = count <= 100 ? 40 : count <= 300 ? 28 : 18;
   const goldenAngle = Math.PI * (3 - Math.sqrt(5));
   for (let iter = 0; iter < iterations; iter += 1) {
     let moved = false;
@@ -385,7 +393,8 @@ function seedPositions(
 export function computeSmallGraphLayout(
   nodes: GraphNode[],
   edges: GraphEdge[],
-  focusId?: string | null
+  focusId?: string | null,
+  aspectRatio = 1
 ): SmallGraphLayout {
   if (nodes.length === 0) {
     return { nodes: new Map(), focus: null };
@@ -404,7 +413,8 @@ export function computeSmallGraphLayout(
           : radialPosition(index, nodes.length, focusId)
       );
     });
-    const positions = nodes.length > 12 ? resolveOverlaps(nodes, rawPositions, focusId) : rawPositions;
+    const positions =
+      nodes.length > 12 ? resolveOverlaps(nodes, rawPositions, focusId, aspectRatio) : rawPositions;
     return {
       nodes: positions,
       focus: focusId && positions.has(focusId) ? positions.get(focusId) || null : null
@@ -412,11 +422,16 @@ export function computeSmallGraphLayout(
   }
 
   // Dense complete-like graphs (e.g. hierarchy aggregate maps) clump under force layouts;
-  // spread them cleanly on a deterministic phyllotaxis spiral with anti-overlap spacing.
+  // spread them cleanly on a deterministic phyllotaxis spiral matching the canvas aspect ratio.
   const maxPossibleEdges = (nodes.length * (nodes.length - 1)) / 2;
   const density = maxPossibleEdges > 0 ? edges.length / maxPossibleEdges : 0;
   if (nodes.length >= 12 && density > 0.35) {
-    const spiral = resolveOverlaps(nodes, phyllotaxisPositions(nodes, focusId), focusId);
+    const spiral = resolveOverlaps(
+      nodes,
+      phyllotaxisPositions(nodes, focusId, aspectRatio),
+      focusId,
+      aspectRatio
+    );
     const focusNode = focusId && spiral.has(focusId) ? focusId : nodes[0].id;
     return {
       nodes: spiral,
@@ -498,7 +513,7 @@ export function computeSmallGraphLayout(
   if (focusId && rawPositions.has(focusId)) {
     rawPositions.set(focusId, { x: 0, y: 0 });
   }
-  const positions = resolveOverlaps(nodes, rawPositions, focusId);
+  const positions = resolveOverlaps(nodes, rawPositions, focusId, aspectRatio);
 
   return {
     nodes: positions,

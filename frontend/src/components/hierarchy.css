@@ -46,7 +46,7 @@
 }
 .hierarchy-versions div { display: flex; flex-wrap: wrap; gap: 2px 6px; }
 .hierarchy-versions dd { font-family: var(--mono); overflow-wrap: anywhere; }
-.hierarchy-map .canvas-frame { min-height: clamp(260px, 42dvh, 520px); margin-top: 7px; }
+.hierarchy-map .canvas-frame { min-height: clamp(360px, 52dvh, 580px); margin-top: 7px; }
 .hierarchy-list-heading {
   margin: 18px 0 7px;
   font-size: 16px;

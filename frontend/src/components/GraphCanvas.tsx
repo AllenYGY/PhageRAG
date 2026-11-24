@@ -77,9 +77,9 @@ function cameraMotion() {
 
 function nodeSize(node: GraphNode, isFocus: boolean): number {
   if (node.kind === "community") {
-    return Math.min(26, 10 + Math.log2(Math.max(1, node.nodes || 1)) * 2.2);
+    return Math.min(15, 6 + Math.log10(Math.max(10, node.nodes || 10)) * 1.65);
   }
-  return Math.min(22, 7 + Math.log2(Math.max(1, node.degree || 1)) * 2.35) + (isFocus ? 2 : 0);
+  return Math.min(16, 5.5 + Math.log2(Math.max(1, node.degree || 1)) * 1.45) + (isFocus ? 2.5 : 0);
 }
 
 function edgeSize(edge: GraphEdge): number {
@@ -162,7 +162,9 @@ export function GraphCanvas({
   const cameraStateRef = useRef<
     ReturnType<ReturnType<Sigma["getCamera"]>["getState"]> | null
   >(null);
+  const fitRatioRef = useRef<number>(1);
   const previousFocusRef = useRef<string | null>(focusId ?? null);
+  const previousGraphKeyRef = useRef<string>("");
   const selectionRef = useRef({ selectedNodeId, selectedEdgeId });
   const [renderError, setRenderError] = useState(false);
   const callbacks = useRef({ onNodeClick, onEdgeClick, onStageClick });
@@ -172,9 +174,16 @@ export function GraphCanvas({
 
   useEffect(() => {
     const container = containerRef.current;
-    if (previousFocusRef.current !== (focusId ?? null)) {
+    const graphKey = focusId
+      ? `focus:${focusId}`
+      : `set:${nodes.length}:${nodes[0]?.id ?? ""}:${nodes[nodes.length - 1]?.id ?? ""}`;
+    if (
+      previousFocusRef.current !== (focusId ?? null) ||
+      previousGraphKeyRef.current !== graphKey
+    ) {
       cameraStateRef.current = null;
       previousFocusRef.current = focusId ?? null;
+      previousGraphKeyRef.current = graphKey;
       hoveredNodeRef.current = null;
       hoveredEdgeRef.current = null;
     }
@@ -183,7 +192,11 @@ export function GraphCanvas({
     }
     const graph = new MultiDirectedGraph({ allowSelfLoops: true });
     const compact = container.clientWidth < 560;
-    const layout = computeSmallGraphLayout(nodes, edges, focusId);
+    const aspectRatio =
+      container.clientHeight > 0
+        ? Math.max(1, Math.min(2.4, (container.clientWidth / container.clientHeight) * 0.88))
+        : 1.6;
+    const layout = computeSmallGraphLayout(nodes, edges, focusId, compact ? 1 : aspectRatio);
     const prioritizedLabels =
       nodes.length > 20
         ? denseLabelNodeIds(
@@ -239,7 +252,7 @@ export function GraphCanvas({
           selectionLabel: edgeSelectionLabel(edge),
           size: edgeSize(edge),
           color: "#8299c1",
-          opacity: 0.38
+          opacity: edges.length > 80 ? 0.16 : 0.38
         });
       } catch {
         // One malformed edge should not make the entire exploration unusable.
@@ -272,7 +285,12 @@ export function GraphCanvas({
           labelRenderedSizeThreshold: nodes.length <= 10 ? 2 : 7,
           minCameraRatio: 0.08,
           maxCameraRatio: 8,
-          stagePadding: compact ? 92 : 120
+          stagePadding: compact
+            ? 32
+            : Math.max(
+                36,
+                Math.min(54, Math.round(Math.min(container.clientWidth, container.clientHeight) * 0.11))
+              )
         },
         nodeReducer: (node, data) => {
           const attributes = graph.getNodeAttributes(node) as NodeAttributes;
@@ -386,8 +404,28 @@ export function GraphCanvas({
     const camera = sigma.getCamera();
     sigmaRef.current = sigma;
     cameraRef.current = camera;
+
+    const layoutValues = [...layout.nodes.values()];
+    const minX = Math.min(...layoutValues.map((p) => p.x));
+    const maxX = Math.max(...layoutValues.map((p) => p.x));
+    const minY = Math.min(...layoutValues.map((p) => p.y));
+    const maxY = Math.max(...layoutValues.map((p) => p.y));
+    const spanX = Math.max(maxX - minX, 0.001);
+    const spanY = Math.max(maxY - minY, 0.001);
+    const dataAspect = spanX / spanY;
+    const containerAspect =
+      container.clientHeight > 0 ? container.clientWidth / container.clientHeight : 1;
+    const effectiveWide = Math.min(dataAspect, containerAspect);
+    const fitRatio =
+      !compact && nodes.length > 3 && effectiveWide > 1.15
+        ? Math.max(0.42, 1.08 / effectiveWide)
+        : 1;
+    fitRatioRef.current = fitRatio;
+
     if (cameraStateRef.current) {
       camera.setState(cameraStateRef.current);
+    } else if (fitRatio < 0.98) {
+      camera.setState({ x: 0.5, y: 0.5, ratio: fitRatio, angle: 0 });
     }
 
     sigma.on("clickNode", ({ node }) => {
@@ -474,7 +512,15 @@ export function GraphCanvas({
           <button type="button" aria-label={t("缩小图谱", "Zoom out on graph")} onClick={() => void cameraRef.current?.zoomOut(cameraMotion())}>
             <span className="zoom-minus" aria-hidden="true" />
           </button>
-          <button type="button" onClick={() => void cameraRef.current?.reset(cameraMotion())}>
+          <button
+            type="button"
+            onClick={() =>
+              void cameraRef.current?.animate(
+                { x: 0.5, y: 0.5, ratio: fitRatioRef.current, angle: 0 },
+                cameraMotion()
+              )
+            }
+          >
             {t("适应", "Fit")}
           </button>
         </div>
