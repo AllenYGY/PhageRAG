@@ -49,4 +49,10 @@ test("community report 404s distinguish unavailable storage from a missing targe
     }),
     "error",
   );
+  assert.equal(
+    classifyCommunityReportFailure(
+      Object.assign(new Error("community reports are not configured"), { status: 404 }),
+    ),
+    "unavailable",
+  );
 });

@@ -37,12 +37,15 @@ interface SearchPage {
 }
 
 export class HttpError extends Error {
+  public readonly detail: string;
+
   constructor(
     public readonly status: number,
     detail: string,
     public readonly retryAfterSeconds?: number
   ) {
     super(detail);
+    this.detail = detail;
   }
 }
 
@@ -163,6 +166,9 @@ export const api = {
   ragQuery: (payload: RagQueryRequest, signal?: AbortSignal) =>
     request<RagQueryResponse>("/api/rag/query", {
       method: "POST",
+      headers: {
+        "Content-Type": "application/json"
+      },
       body: JSON.stringify(payload),
       signal
     }),

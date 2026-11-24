@@ -89,12 +89,7 @@ export function CommunityReportPanel({ result, onRetry }: Props) {
   }
 
   if (result.kind === "unavailable") {
-    return (
-      <section className="community-report community-report-state" aria-labelledby="community-report-heading">
-        <h2 id="community-report-heading">{t("社区报告", "Community report")}</h2>
-        <p role="status">{t("当前服务未配置可核查的社区报告。", "This service has no verified community reports configured.")}</p>
-      </section>
-    );
+    return null;
   }
 
   if (result.kind === "missing_target") {
