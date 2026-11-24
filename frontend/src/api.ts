@@ -33,7 +33,11 @@ interface SearchPage {
 }
 
 export class HttpError extends Error {
-  constructor(public readonly status: number, detail: string) {
+  constructor(
+    public readonly status: number,
+    detail: string,
+    public readonly retryAfterSeconds?: number
+  ) {
     super(detail);
   }
 }
@@ -64,7 +68,10 @@ async function request<T>(
     } catch {
       // Keep the HTTP status when the server returned a non-JSON error.
     }
-    throw new HttpError(response.status, detail);
+    const retryAfter = Number(response.headers.get("Retry-After"));
+    const retryAfterSeconds =
+      Number.isFinite(retryAfter) && retryAfter >= 0 ? retryAfter : undefined;
+    throw new HttpError(response.status, detail, retryAfterSeconds);
   }
   return response.json() as Promise<T>;
 }
@@ -236,10 +243,25 @@ export const api = {
       { signal }
     );
   },
-  community: (communityId: number) =>
-    request<GraphSubset>(
-      `/api/graph/communities/${communityId}?node_limit=500&edge_limit=1500`
-    ),
+  community: (
+    communityId: number,
+    analysisVersion?: string,
+    nodeLimit = 50,
+    edgeLimit = 100,
+    signal?: AbortSignal
+  ) => {
+    const params = new URLSearchParams({
+      node_limit: String(nodeLimit),
+      edge_limit: String(edgeLimit)
+    });
+    if (analysisVersion) {
+      params.set("analysis_version", analysisVersion);
+    }
+    return request<GraphSubset>(
+      `/api/graph/communities/${communityId}?${params.toString()}`,
+      { signal }
+    );
+  },
   qualityEntities: (
     filters: QualityEntityFilters,
     cursor: string | null = null,
@@ -275,10 +297,11 @@ export const api = {
     ),
   components: (limit = 50) =>
     request<ComponentPage>(`/api/graph/components?limit=${limit}`),
-  component: (componentId: number) =>
-    request<GraphSubset>(
-      `/api/graph/components/${componentId}?node_limit=500&edge_limit=1500`
-    ),
+  component: (componentId: number, shards: readonly string[] = []) => {
+    const params = new URLSearchParams({ node_limit: "500", edge_limit: "1500" });
+    appendRepeated(params, "shards", shards);
+    return request<GraphSubset>(`/api/graph/components/${componentId}?${params.toString()}`);
+  },
   core: (minCore = 2) =>
     request<GraphSubset>(
       `/api/graph/core?min_core=${minCore}&node_limit=500&edge_limit=1500`

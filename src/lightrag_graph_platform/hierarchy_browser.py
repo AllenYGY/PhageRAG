@@ -29,6 +29,7 @@ _FROZEN = "frozen-manifest.json"
 _MANIFEST = "manifest.json"
 _FILES = (_MANIFEST, _FROZEN, _NODES, _MEMBERSHIP, _EDGES, _ENTITIES)
 _VERSION = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}")
+_SnapshotIdentity = tuple[str, str, str]
 
 
 class HierarchyNotFound(LookupError):
@@ -75,6 +76,7 @@ class HierarchyPage(BaseModel):
 class _Bundle:
     graph_version: str
     hierarchy_version: str
+    published_snapshots: tuple[_SnapshotIdentity, ...] | None
     groups: dict[str, HierarchyItem]
     children: dict[str | None, list[str]]
     members: dict[str, list[str]]
@@ -149,6 +151,20 @@ class HierarchyBrowser:
         self.edge_limit = edge_limit
         self._lock = Lock()
         self._cached: tuple[Path, tuple[tuple[int, ...], ...], _Bundle] | None = None
+        self._expected_published_snapshots: tuple[_SnapshotIdentity, ...] | None = None
+
+    def preload(
+        self,
+        graph_version: str,
+        expected_published_snapshots: list[dict[str, str]] | None = None,
+    ) -> str:
+        """Eagerly validate the active bundle before serving hierarchy requests."""
+        self._expected_published_snapshots = (
+            _snapshot_identities(expected_published_snapshots, required=False)
+            if expected_published_snapshots is not None
+            else None
+        )
+        return self._validated_bundle(graph_version).hierarchy_version
 
     def page(
         self, graph_version: str, parent_id: str | None, cursor: str | None, limit: int
@@ -186,6 +202,13 @@ class HierarchyBrowser:
                     if _signature(root) != signature:
                         raise ValueError("hierarchy artifacts changed during validation")
                     self._cached = (root, signature, bundle)
+                if (
+                    self._expected_published_snapshots is not None
+                    and bundle.published_snapshots != self._expected_published_snapshots
+                ):
+                    raise ValueError(
+                        "hierarchy published snapshots do not match the current graph"
+                    )
                 if self.path.resolve(strict=True) != root:
                     raise ValueError("hierarchy bundle changed during request")
             except (
@@ -233,6 +256,11 @@ def _load_bundle(root: Path, dataset_id: str, graph_version: str | None) -> _Bun
     version = manifest["hierarchy_version"]
     if not isinstance(version, str) or not _VERSION.fullmatch(version):
         raise ValueError("invalid hierarchy version")
+    profile = manifest.get("profile")
+    manifest_snapshots = _snapshot_identities(
+        manifest.get("published_snapshots"),
+        required=profile == "published_structure",
+    )
 
     frozen_bytes = (root / _FROZEN).read_bytes()
     if hashlib.sha256(frozen_bytes).hexdigest() != manifest["frozen_manifest_sha256"]:
@@ -244,6 +272,12 @@ def _load_bundle(root: Path, dataset_id: str, graph_version: str | None) -> _Bun
         or frozen["graph_version"] != manifest_graph_version
     ):
         raise ValueError("frozen manifest does not match the published dataset and graph")
+    frozen_snapshots = _snapshot_identities(
+        frozen.get("published_snapshots"),
+        required=profile == "published_structure",
+    )
+    if frozen_snapshots != manifest_snapshots:
+        raise ValueError("frozen and active snapshot identities differ")
     for name in (_NODES, _MEMBERSHIP, _EDGES):
         if sha256_file(root / name) != manifest["artifacts"][name]:
             raise ValueError("hierarchy artifact hash mismatch")
@@ -322,12 +356,46 @@ def _load_bundle(root: Path, dataset_id: str, graph_version: str | None) -> _Bun
     return _Bundle(
         manifest_graph_version,
         version,
+        manifest_snapshots,
         groups,
         children,
         members,
         entities,
         edges,
     )
+
+
+def _snapshot_identities(
+    value: Any, *, required: bool
+) -> tuple[_SnapshotIdentity, ...] | None:
+    if value is None:
+        if required:
+            raise ValueError("published hierarchy is missing snapshot identities")
+        return None
+    if not isinstance(value, list) or not value:
+        raise ValueError("invalid hierarchy snapshot identities")
+    result: list[_SnapshotIdentity] = []
+    for row in value:
+        if not isinstance(row, dict):
+            raise ValueError("invalid hierarchy snapshot identity")
+        shard_id = row.get("shard_id")
+        snapshot_id = row.get("snapshot_id")
+        graph_sha256 = row.get("graph_sha256")
+        if (
+            not isinstance(shard_id, str)
+            or not shard_id
+            or not isinstance(snapshot_id, str)
+            or not snapshot_id
+            or not isinstance(graph_sha256, str)
+            or not graph_sha256
+        ):
+            raise ValueError("invalid hierarchy snapshot identity")
+        result.append((shard_id, snapshot_id, graph_sha256))
+    if result != sorted(result, key=lambda item: item[0]) or len(result) != len(
+        {item[0] for item in result}
+    ):
+        raise ValueError("hierarchy snapshot identities are not uniquely shard-ordered")
+    return tuple(result)
 
 
 def _rows(path: Path, columns: list[str]) -> Iterator[dict[str, Any]]:

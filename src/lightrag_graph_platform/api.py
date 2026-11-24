@@ -4,10 +4,11 @@ from __future__ import annotations
 
 import asyncio
 import hmac
+import logging
 import re
 import time
 from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 from pathlib import Path
 from typing import Annotated, Any, cast
 
@@ -32,6 +33,7 @@ from lightrag_graph_platform.hierarchy_browser import (
     HierarchyUnavailable,
     InvalidHierarchyCursor,
 )
+from lightrag_graph_platform.hierarchy_published import published_snapshot_identities
 from lightrag_graph_platform.io import read_json
 from lightrag_graph_platform.ledger import Ledger, LedgerLockBusyError
 from lightrag_graph_platform.models import (
@@ -63,6 +65,7 @@ from lightrag_graph_platform.observability import FixedWindowRateLimiter, Metric
 from lightrag_graph_platform.query_subgraph import QuerySubgraphError, build_query_subgraph
 
 ANALYSIS_VERSION_PATTERN = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
+_LOGGER = logging.getLogger(__name__)
 
 
 class EvidenceVersionMismatch(Exception):
@@ -101,21 +104,81 @@ def create_app(
         else None
     )
 
+    async def preload_hierarchy() -> str:
+        if hierarchy is None:
+            raise RuntimeError("hierarchy browser is not configured")
+        deadline = time.monotonic() + 60.0
+        while True:
+            readiness = await store.readiness()
+            if (
+                readiness.ready
+                and not readiness.sync_in_progress
+                and readiness.graph_version
+                not in {"", "unpublished", "unavailable"}
+            ):
+                graph_version = readiness.graph_version
+                break
+            if time.monotonic() >= deadline:
+                raise RuntimeError(
+                    readiness.detail or "published graph is unavailable for hierarchy preload"
+                )
+            await asyncio.sleep(1.0)
+        expected_snapshots = None
+        if runtime.ledger_path.is_file():
+            expected_snapshots = await to_thread.run_sync(
+                published_snapshot_identities,
+                runtime.ledger_path,
+                runtime.dataset_id,
+                graph_version,
+            )
+        return await to_thread.run_sync(
+            hierarchy.preload,
+            graph_version,
+            expected_snapshots,
+        )
+
+    async def initialize_hierarchy() -> None:
+        try:
+            hierarchy_version = await preload_hierarchy()
+        except HierarchyNotFound as error:
+            app.state.hierarchy_state = "missing"
+            app.state.hierarchy_error = str(error)
+        except Exception as error:
+            app.state.hierarchy_state = "error"
+            app.state.hierarchy_error = f"{type(error).__name__}: {error}"
+            _LOGGER.warning("hierarchy preload failed: %s", app.state.hierarchy_error)
+        else:
+            app.state.hierarchy_state = "ready"
+            app.state.hierarchy_version = hierarchy_version
+            app.state.hierarchy_error = ""
+
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.settings = runtime
         app.state.graph_store = store
         app.state.schema_warnings = []
         app.state.schema_error = ""
+        app.state.hierarchy_state = "disabled" if hierarchy is None else "pending"
+        app.state.hierarchy_version = ""
+        app.state.hierarchy_error = ""
+        hierarchy_task: asyncio.Task[None] | None = None
         try:
             app.state.schema_warnings = await store.initialize()
         except Exception as error:
             app.state.schema_error = (
                 f"schema initialization failed: {type(error).__name__}"
             )
-        yield
-        if owned_store:
-            await store.close()
+        if hierarchy is not None:
+            hierarchy_task = asyncio.create_task(initialize_hierarchy())
+        try:
+            yield
+        finally:
+            if hierarchy_task is not None:
+                hierarchy_task.cancel()
+                with suppress(asyncio.CancelledError):
+                    await hierarchy_task
+            if owned_store:
+                await store.close()
 
     app = FastAPI(
         title="PhageRAG",
@@ -232,7 +295,7 @@ def create_app(
     async def live() -> LiveResponse:
         return LiveResponse(detail="API process is accepting requests")
 
-    async def current_readiness() -> ReadinessResponse:
+    async def base_readiness() -> ReadinessResponse:
         readiness = await store.readiness()
         alias_blocked = bool(
             cast(AliasProjectionState, app.state.alias_projection).blocked()
@@ -259,12 +322,41 @@ def create_app(
             detail=detail,
         )
 
+    async def current_readiness() -> ReadinessResponse:
+        payload = await base_readiness()
+        hierarchy_state = cast(str, app.state.hierarchy_state)
+        if hierarchy is None or hierarchy_state == "ready":
+            return payload
+        if hierarchy_state == "pending":
+            status = "busy"
+            detail = "; ".join(
+                item for item in (payload.detail, "hierarchy bundle is loading") if item
+            )
+        elif hierarchy_state == "missing":
+            status = "degraded" if payload.status == "ok" else payload.status
+            detail = "; ".join(
+                item
+                for item in (payload.detail, "hierarchy bundle is missing")
+                if item
+            )
+        else:
+            status = "degraded" if payload.status == "ok" else payload.status
+            detail = "; ".join(
+                item
+                for item in (payload.detail, app.state.hierarchy_error)
+                if item
+            )
+        return payload.model_copy(
+            update={"status": status, "ready": False, "detail": detail}
+        )
+
     @app.get("/ready", response_model=ReadinessResponse)
     async def ready() -> Response:
         payload = await current_readiness()
         return JSONResponse(
             status_code=200 if payload.ready else 503,
             content=payload.model_dump(mode="json"),
+            headers={} if payload.ready else {"Retry-After": "5"},
         )
 
     @app.get("/api/health", response_model=GraphHealth)
@@ -310,7 +402,7 @@ def create_app(
         return await store.quality_summary(unresolved_refs=unresolved)
 
     async def hierarchy_graph_version() -> str:
-        readiness = await current_readiness()
+        readiness = await base_readiness()
         if (
             not readiness.ready
             or readiness.sync_in_progress
@@ -336,6 +428,22 @@ def create_app(
             ) from error
         if not present:
             raise HTTPException(status_code=404, detail="hierarchy bundle not found")
+        hierarchy_state = cast(str, app.state.hierarchy_state)
+        if hierarchy_state == "pending":
+            raise GraphReadUnavailable(
+                status="busy",
+                graph_version=str((await base_readiness()).graph_version),
+                detail="hierarchy bundle is loading",
+            )
+        if hierarchy_state == "missing":
+            raise HTTPException(status_code=404, detail="hierarchy bundle not found")
+        if hierarchy_state == "error":
+            raise GraphReadUnavailable(
+                status="unavailable",
+                graph_version=str((await base_readiness()).graph_version),
+                detail=cast(str, app.state.hierarchy_error)
+                or "hierarchy bundle failed validation",
+            )
 
         graph_version = await hierarchy_graph_version()
         try:
@@ -650,11 +758,13 @@ def create_app(
         component_id: int,
         node_limit: int = Query(default=500, ge=1, le=1_000),
         edge_limit: int = Query(default=1_500, ge=1, le=2_500),
+        shards: Annotated[list[str] | None, Query()] = None,
     ) -> GraphSubset:
         return await store.component_subset(
             component_id,
             node_limit=node_limit,
             edge_limit=edge_limit,
+            shards=shards or (),
         )
 
     @app.get("/api/graph/core", response_model=GraphSubset)
@@ -680,14 +790,47 @@ def create_app(
     @app.get("/api/graph/communities/{community_id}", response_model=GraphSubset)
     async def community(
         community_id: int,
+        response: Response,
+        analysis_version: str | None = Query(default=None, max_length=128),
         node_limit: int = Query(default=500, ge=1, le=1_000),
         edge_limit: int = Query(default=1_500, ge=1, le=2_500),
     ) -> GraphSubset:
-        return await store.community_subset(
+        current_analysis_version = await store.analysis_version()
+        if (
+            analysis_version is not None
+            and not ANALYSIS_VERSION_PATTERN.fullmatch(analysis_version)
+        ):
+            raise HTTPException(status_code=400, detail="invalid analysis version")
+        if (
+            analysis_version is not None
+            and analysis_version != current_analysis_version
+        ):
+            raise HTTPException(
+                status_code=409,
+                detail={
+                    "message": "community analysis changed",
+                    "current_analysis_version": current_analysis_version,
+                    "expected_analysis_version": analysis_version,
+                },
+            )
+        result = await store.community_subset(
             community_id,
+            analysis_version=current_analysis_version,
             node_limit=node_limit,
             edge_limit=edge_limit,
         )
+        analysis_version_after = await store.analysis_version()
+        if analysis_version_after != current_analysis_version:
+            raise HTTPException(
+                status_code=409,
+                detail={
+                    "message": "community analysis changed during the read",
+                    "current_analysis_version": analysis_version_after,
+                    "expected_analysis_version": current_analysis_version,
+                },
+            )
+        response.headers["X-Analysis-Version"] = current_analysis_version
+        return result
 
     @app.get("/api/graph/overview", response_model=OverviewResponse)
     async def overview(

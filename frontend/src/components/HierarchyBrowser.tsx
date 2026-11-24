@@ -23,7 +23,8 @@ interface Location {
 
 type Result =
   | { kind: "loaded"; page: HierarchyPage }
-  | { kind: "unavailable" | "error" };
+  | { kind: "unavailable" | "error" }
+  | { kind: "busy"; retryAfterSeconds: number };
 
 interface Props {
   selectedEntityId?: string;
@@ -60,6 +61,7 @@ export function HierarchyBrowser({ selectedEntityId, entityLoading, onOpenEntity
   const { t, message, formatNumber } = useLocale();
   const [location, setLocation] = useState<Location>({ breadcrumb: [], cursors: [null] });
   const [result, setResult] = useState<Result | null>(null);
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [reportResult, setReportResult] = useState<CommunityReportResult | null>(null);
   const [reportAttempt, setReportAttempt] = useState(0);
   const pathNav = useRef<HTMLElement>(null);
@@ -71,17 +73,31 @@ export function HierarchyBrowser({ selectedEntityId, entityLoading, onOpenEntity
     const parent = location.breadcrumb.at(-1)?.id ?? null;
     const cursor = location.cursors.at(-1) ?? null;
     const controller = new AbortController();
+    let retryTimer: number | undefined;
     void api.hierarchy(parent, cursor, controller.signal).then(
       (page) => {
         if (!controller.signal.aborted) setResult({ kind: "loaded", page });
       },
       (error: unknown) => {
         if (controller.signal.aborted) return;
+        if (error instanceof HttpError && error.status === 503) {
+          const retryAfterSeconds = error.retryAfterSeconds ?? 5;
+          setResult({ kind: "busy", retryAfterSeconds });
+          retryTimer = window.setTimeout(() => {
+            if (!controller.signal.aborted) {
+              setLoadAttempt((attempt) => attempt + 1);
+            }
+          }, retryAfterSeconds * 1000);
+          return;
+        }
         setResult({ kind: error instanceof HttpError && error.status === 404 ? "unavailable" : "error" });
       }
     );
-    return () => controller.abort();
-  }, [location]);
+    return () => {
+      controller.abort();
+      if (retryTimer !== undefined) window.clearTimeout(retryTimer);
+    };
+  }, [loadAttempt, location]);
 
   useEffect(() => {
     if (communityTargetId === null) {
@@ -156,7 +172,19 @@ export function HierarchyBrowser({ selectedEntityId, entityLoading, onOpenEntity
       </nav>
 
       {result === null && <p className="hierarchy-status" role="status">{t("正在加载层级…", "Loading hierarchy…")}</p>}
-      {result && result.kind !== "loaded" && (
+      {result?.kind === "busy" && (
+        <div className="hierarchy-status" role="status">
+          <p>{t(
+            `服务正在准备层级数据，将在 ${result.retryAfterSeconds} 秒后重试。`,
+            `Preparing hierarchy data. Retrying in ${result.retryAfterSeconds} seconds.`
+          )}</p>
+          <button className="hierarchy-control" type="button"
+            onClick={() => setLoadAttempt((attempt) => attempt + 1)}>
+            {t("立即重试", "Retry now")}
+          </button>
+        </div>
+      )}
+      {result && result.kind !== "loaded" && result.kind !== "busy" && (
         <div className={result.kind === "error" ? "error-banner" : "hierarchy-status"} role="status">
           <p>{result.kind === "unavailable"
             ? parentId === null

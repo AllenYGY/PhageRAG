@@ -30,6 +30,7 @@ NODE_ANALYTICS_SCHEMA = pa.schema(
         ("component_id", pa.int64()),
         ("core_number", pa.int64()),
         ("community_id", pa.int64()),
+        ("community_rank", pa.int64()),
     ]
 )
 
@@ -129,6 +130,15 @@ def run_analysis(
     community_size_counts = Counter(
         community_id for community_id in community_membership if community_id >= 0
     )
+    community_members: dict[int, list[int]] = defaultdict(list)
+    for index, community_id in enumerate(community_membership):
+        if community_id >= 0:
+            community_members[community_id].append(index)
+    community_ranks: list[int | None] = [None] * graph.vcount()
+    for members in community_members.values():
+        members.sort(key=lambda index: (-degrees[index], node_ids[index]))
+        for rank, index in enumerate(members):
+            community_ranks[index] = rank
 
     staging_root = output_root / ".staging"
     staging_root.mkdir(parents=True, exist_ok=True)
@@ -170,6 +180,7 @@ def run_analysis(
                 component_id = int(component_membership[expected_index])
                 core_number = int(core_numbers[expected_index])
                 community_id = int(community_membership[expected_index])
+                community_rank = community_ranks[expected_index]
                 rows.append(
                     {
                         "id": str(entity_id),
@@ -178,6 +189,7 @@ def run_analysis(
                         "component_id": component_id,
                         "core_number": core_number,
                         "community_id": community_id,
+                        "community_rank": community_rank,
                     }
                 )
                 if community_id >= 0:

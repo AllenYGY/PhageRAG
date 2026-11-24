@@ -10,9 +10,9 @@ from pydantic import SecretStr
 import lightrag_graph_platform.api as api_module
 from lightrag_graph_platform.api import create_app
 from lightrag_graph_platform.config import Settings
-from lightrag_graph_platform.graph_store import GraphReadiness, GraphReadUnavailable
+from lightrag_graph_platform.graph_store import GraphReadiness, GraphReadUnavailable, GraphStore
 from lightrag_graph_platform.ledger import Ledger
-from lightrag_graph_platform.models import GraphHealth, NeighborPage, SearchPage
+from lightrag_graph_platform.models import GraphHealth, GraphSubset, NeighborPage, SearchPage
 
 
 class BoundedStore:
@@ -127,6 +127,100 @@ def test_api_rejects_oversized_component_and_core_subgraphs() -> None:
         assert client.get(
             "/api/graph/core?edge_limit=2501"
         ).status_code == 422
+
+
+def test_component_subgraph_filters_source_shards_before_limiting_nodes() -> None:
+    class ComponentStore(GraphStore):
+        async def initialize(self) -> list[str]:
+            return []
+
+        async def _rows(
+            self, query: str, parameters: dict[str, Any] | None = None
+        ) -> list[dict[str, Any]]:
+            if "MATCH (s:GraphState" in query:
+                return [{"state": {"graph_version": "v1"}}]
+            if "RETURN properties(e) AS entity" in query:
+                assert parameters is not None
+                shards = parameters["shards"] if "e.source_shards_json" in query else []
+                members = [("outside", "06"), ("first", "00"), ("second", "07")]
+                rows = [
+                    {"entity": {
+                        "id": key,
+                        "source_id": key,
+                        "source_shards_json": f'["{shard}"]',
+                    }}
+                    for key, shard in members
+                    if not shards or shard in shards
+                ]
+                return rows[: parameters["limit"]]
+            if "RELATED_TO" in query:
+                return []
+            raise AssertionError(query)
+
+    settings = Settings(neo4j_password=SecretStr("test"))
+    store = ComponentStore(settings)
+    try:
+        with TestClient(create_app(settings, graph_store=store)) as client:
+            unfiltered = client.get("/api/graph/components/731?node_limit=2")
+            filtered = client.get(
+                "/api/graph/components/731?node_limit=2&shards=07&shards=%2000%20"
+            )
+    finally:
+        asyncio.run(store.close())
+
+    assert unfiltered.status_code == filtered.status_code == 200
+    assert [node["id"] for node in unfiltered.json()["nodes"]] == ["outside", "first"]
+    assert [node["id"] for node in filtered.json()["nodes"]] == ["first", "second"]
+
+
+def test_community_subset_rejects_stale_analysis_version() -> None:
+    class CommunityStore(BoundedStore):
+        current_analysis_version = "analysis-a"
+
+        async def analysis_version(self) -> str:
+            return self.current_analysis_version
+
+        async def community_subset(
+            self,
+            community_id: int,
+            *,
+            analysis_version: str,
+            node_limit: int,
+            edge_limit: int,
+        ) -> GraphSubset:
+            assert community_id == 51
+            assert analysis_version == "analysis-a"
+            assert node_limit == 50
+            assert edge_limit == 100
+            return GraphSubset(
+                nodes=[],
+                edges=[],
+                truncated=False,
+                graph_version="v1",
+            )
+
+    store = CommunityStore()
+    app = create_app(Settings(), graph_store=cast(Any, store))
+    with TestClient(app) as client:
+        current = client.get(
+            "/api/graph/communities/51?analysis_version=analysis-a"
+            "&node_limit=50&edge_limit=100"
+        )
+        store.current_analysis_version = "analysis-b"
+        stale = client.get(
+            "/api/graph/communities/51?analysis_version=analysis-a"
+            "&node_limit=50&edge_limit=100"
+        )
+        invalid = client.get(
+            "/api/graph/communities/51?analysis_version=not%2Fvalid"
+            "&node_limit=50&edge_limit=100"
+        )
+
+    assert current.status_code == 200
+    assert current.headers["X-Analysis-Version"] == "analysis-a"
+    assert stale.status_code == 409
+    assert stale.json()["detail"]["current_analysis_version"] == "analysis-b"
+    assert invalid.status_code == 400
 
 
 class AliasStore:

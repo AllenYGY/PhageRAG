@@ -158,6 +158,14 @@ def _parser() -> argparse.ArgumentParser:
     hierarchy_build.add_argument("--sample-quotas", default="8,8,8,6")
     hierarchy_build.add_argument("--sweep", action="store_true")
     hierarchy_build.set_defaults(handler=_hierarchy_build)
+    hierarchy_published = hierarchy_commands.add_parser(
+        "build-published", help="build a browser bundle from the published graph"
+    )
+    hierarchy_published.add_argument("--ledger", type=Path)
+    hierarchy_published.add_argument("--dataset")
+    hierarchy_published.add_argument("--graph-version", required=True)
+    hierarchy_published.add_argument("--output", type=Path, required=True)
+    hierarchy_published.set_defaults(handler=_hierarchy_build_published)
 
     alias = subcommands.add_parser("alias", help="record and sync an alias candidate")
     alias.add_argument("--ledger", type=Path)
@@ -485,6 +493,17 @@ def _analyze(args: argparse.Namespace) -> int:
     if args.apply_neo4j:
         asyncio.run(_apply_analysis(settings, report.analysis_version, output))
     print(report.model_dump_json(indent=2))
+    return 0
+
+
+def _hierarchy_build_published(args: argparse.Namespace) -> int:
+    from lightrag_graph_platform.hierarchy_published import build_published_hierarchy
+
+    settings = _settings(args)
+    manifest = build_published_hierarchy(
+        settings.ledger_path, settings.dataset_id, args.graph_version, args.output
+    )
+    print(json.dumps(manifest, ensure_ascii=False, indent=2))
     return 0
 
 
@@ -864,7 +883,9 @@ async def _apply_analysis(
     community_path = root / analysis_version / "communities.json"
     store = GraphStore(settings)
     try:
-        await store.apply_node_analysis(iter_node_analysis(node_path))
+        await store.apply_node_analysis(
+            iter_node_analysis(node_path), analysis_version=analysis_version
+        )
         await store.apply_communities(load_communities(community_path))
         ledger = Ledger(settings.ledger_path, read_only=True)
         try:

@@ -1,5 +1,9 @@
 from __future__ import annotations
 
+import threading
+import time
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, cast
 
@@ -12,6 +16,7 @@ from pydantic import SecretStr
 from lightrag_graph_platform.api import create_app
 from lightrag_graph_platform.config import Settings
 from lightrag_graph_platform.graph_store import GraphReadiness, GraphStore
+from lightrag_graph_platform.hierarchy_browser import HierarchyBrowser
 from lightrag_graph_platform.hierarchy_experiment import EDGES_SCHEMA, HIERARCHY_SCHEMA
 from lightrag_graph_platform.io import read_json, sha256_file, write_json_atomic
 
@@ -124,13 +129,25 @@ def _bundle(path: Path, version: str) -> Path:
     return path
 
 
-def _client(path: Path | None, graph: PublishedGraph, **settings: Any) -> TestClient:
-    return TestClient(
-        create_app(
-            Settings(dataset_id="dataset", hierarchy_bundle=path, **settings),
-            graph_store=cast(GraphStore, graph),
-        )
+def _wait_for_preload(client: TestClient, timeout: float = 5.0) -> None:
+    deadline = time.monotonic() + timeout
+    while cast(Any, client).app.state.hierarchy_state == "pending":
+        if time.monotonic() >= deadline:
+            raise AssertionError("hierarchy preload did not finish")
+        time.sleep(0.005)
+
+
+@contextmanager
+def _client(
+    path: Path | None, graph: PublishedGraph, **settings: Any
+) -> Iterator[TestClient]:
+    app = create_app(
+        Settings(dataset_id="dataset", hierarchy_bundle=path, **settings),
+        graph_store=cast(GraphStore, graph),
     )
+    with TestClient(app) as client:
+        _wait_for_preload(client)
+        yield client
 
 
 def test_hierarchy_browses_pages_and_canonical_entities(tmp_path: Path) -> None:
@@ -294,6 +311,7 @@ def test_environment_bundle_path_does_not_follow_nested_artifact_symlinks(
     runtime = Settings(dataset_id="dataset")
     assert runtime.hierarchy_bundle == current
     with TestClient(create_app(runtime, graph_store=cast(GraphStore, PublishedGraph()))) as client:
+        _wait_for_preload(client)
         assert client.get("/api/hierarchy").status_code == 503
         current.unlink()
         current.symlink_to("missing", target_is_directory=True)
@@ -310,3 +328,43 @@ def test_drops_page_when_sync_starts_during_the_request(tmp_path: Path) -> None:
     path = _bundle(tmp_path / "bundle", "h-one")
     with _client(path, SyncStartingGraph()) as client:
         assert client.get("/api/hierarchy").status_code == 503
+
+
+def test_ready_and_hierarchy_are_retryable_until_background_preload_finishes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = _bundle(tmp_path / "bundle", "h-one")
+    started = threading.Event()
+    release = threading.Event()
+
+    def slow_preload(
+        self: HierarchyBrowser,
+        graph_version: str,
+        expected_published_snapshots: list[dict[str, str]] | None = None,
+    ) -> str:
+        _ = self, graph_version, expected_published_snapshots
+        started.set()
+        assert release.wait(5.0)
+        return "h-one"
+
+    monkeypatch.setattr(HierarchyBrowser, "preload", slow_preload)
+    app = create_app(
+        Settings(dataset_id="dataset", hierarchy_bundle=path),
+        graph_store=cast(GraphStore, PublishedGraph()),
+    )
+    try:
+        with TestClient(app) as client:
+            assert started.wait(5.0)
+            ready = client.get("/ready")
+            hierarchy = client.get("/api/hierarchy")
+            assert ready.status_code == 503
+            assert ready.headers["Retry-After"] == "5"
+            assert ready.json()["status"] == "busy"
+            assert hierarchy.status_code == 503
+            assert hierarchy.headers["Retry-After"] == "5"
+            release.set()
+            _wait_for_preload(client)
+            assert client.get("/ready").status_code == 200
+            assert client.get("/api/hierarchy").status_code == 200
+    finally:
+        release.set()

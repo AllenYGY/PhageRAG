@@ -1225,9 +1225,7 @@ class GraphStore:
         min_nodes = max(1, int(min_nodes))
         if max_nodes is not None and int(max_nodes) < min_nodes:
             raise ValueError("max_nodes must be greater than or equal to min_nodes")
-        normalized_shards = tuple(
-            sorted({str(shard).strip() for shard in shards if str(shard).strip()})
-        )
+        normalized_shards = _normalize_shards(shards)
         filters = {
             "min_nodes": min_nodes,
             "max_nodes": int(max_nodes) if max_nodes is not None else None,
@@ -1320,18 +1318,35 @@ class GraphStore:
         }
 
     async def community_subset(
-        self, community_id: int, *, node_limit: int = 500, edge_limit: int = 1_500
+        self,
+        community_id: int,
+        *,
+        analysis_version: str,
+        node_limit: int = 500,
+        edge_limit: int = 1_500,
     ) -> GraphSubset:
-        await self._ensure_readable()
+        state = await self._ensure_readable()
+        graph_version = str(state.get("graph_version") or "unpublished")
+        if str(state.get("analysis_version") or "") != analysis_version:
+            raise GraphReadUnavailable(
+                status="unavailable",
+                graph_version=graph_version,
+                detail="graph analysis changed before the community subset was read",
+            )
         node_rows = await self._rows(
             """
-            MATCH (e:Entity {dataset_id:$dataset})
-            WHERE e.community_id = $community_id
+            MATCH (e:Entity {dataset_id:$dataset,
+                             analysis_version:$analysis_version,
+                             community_id:$community_id})
             RETURN properties(e) AS entity
-            ORDER BY e.degree DESC, e.id
+            ORDER BY e.community_rank, e.id
             LIMIT $limit
             """,
-            {"community_id": community_id, "limit": min(node_limit, 1_000)},
+            {
+                "community_id": community_id,
+                "analysis_version": analysis_version,
+                "limit": min(node_limit, 1_000),
+            },
         )
         nodes = [
             _entity_dict(cast(dict[str, Any], row["entity"])) for row in node_rows
@@ -1362,28 +1377,60 @@ class GraphStore:
                         relationship,
                     )
                 )
+        final_state = await self._ensure_readable()
+        final_graph_version = str(final_state.get("graph_version") or "unpublished")
+        if (
+            final_graph_version != graph_version
+            or str(final_state.get("analysis_version") or "") != analysis_version
+        ):
+            raise GraphReadUnavailable(
+                status="unavailable",
+                graph_version=final_graph_version,
+                detail="graph version or analysis changed during the community subset read",
+            )
         return GraphSubset(
             nodes=nodes,
             edges=edges,
             truncated=len(nodes) >= node_limit or len(edges) >= edge_limit,
-            graph_version=await self.graph_version(),
+            graph_version=final_graph_version,
         )
 
+    async def analysis_version(self) -> str:
+        state = await self._ensure_readable()
+        version = str(state.get("analysis_version") or "")
+        if not version:
+            raise GraphReadUnavailable(
+                status="unavailable",
+                graph_version=str(state.get("graph_version") or "unpublished"),
+                detail="graph analysis is unavailable",
+            )
+        return version
+
     async def component_subset(
-        self, component_id: int, *, node_limit: int = 500, edge_limit: int = 1_500
+        self,
+        component_id: int,
+        *,
+        node_limit: int = 500,
+        edge_limit: int = 1_500,
+        shards: Sequence[str] = (),
     ) -> GraphSubset:
         await self._ensure_readable()
         node_limit = min(node_limit, 1_000)
         edge_limit = min(edge_limit, 2_500)
         node_rows = await self._rows(
-            """
-            MATCH (e:Entity {dataset_id:$dataset})
+            f"""
+            MATCH (e:Entity {{dataset_id:$dataset}})
             WHERE e.component_id = $component_id
+              AND {_shard_filter_expression()}
             RETURN properties(e) AS entity
             ORDER BY e.degree DESC, e.id
             LIMIT $limit
             """,
-            {"component_id": component_id, "limit": node_limit},
+            {
+                "component_id": component_id,
+                "limit": node_limit,
+                "shards": list(_normalize_shards(shards)),
+            },
         )
         nodes = [
             _entity_dict(cast(dict[str, Any], row["entity"])) for row in node_rows
@@ -1546,9 +1593,7 @@ class GraphStore:
             review_statuses,
             {"unreviewed", "needs_review", "approved", "quarantined"},
         )
-        normalized_shards = tuple(
-            sorted({str(shard).strip() for shard in shards if str(shard).strip()})
-        )
+        normalized_shards = _normalize_shards(shards)
         normalized_text = _normalize_lookup(text.strip())
         filters = {
             "text": normalized_text,
@@ -1832,17 +1877,25 @@ class GraphStore:
         )
 
     async def apply_node_analysis(
-        self, rows: Iterable[dict[str, Any]], *, batch_size: int = 5_000
+        self,
+        rows: Iterable[dict[str, Any]],
+        *,
+        analysis_version: str,
+        batch_size: int = 5_000,
     ) -> int:
         batch: list[dict[str, Any]] = []
         updated = 0
         for row in rows:
             batch.append(row)
             if len(batch) >= batch_size:
-                updated += await self._apply_analysis_batch(batch)
+                updated += await self._apply_analysis_batch(
+                    batch, analysis_version=analysis_version
+                )
                 batch.clear()
         if batch:
-            updated += await self._apply_analysis_batch(batch)
+            updated += await self._apply_analysis_batch(
+                batch, analysis_version=analysis_version
+            )
         return updated
 
     async def apply_communities(self, communities: Iterable[dict[str, Any]]) -> None:
@@ -2289,17 +2342,21 @@ class GraphStore:
         )
         return cast(dict[str, Any], rows[0]["state"]) if rows else {}
 
-    async def _apply_analysis_batch(self, batch: list[dict[str, Any]]) -> int:
+    async def _apply_analysis_batch(
+        self, batch: list[dict[str, Any]], *, analysis_version: str
+    ) -> int:
         rows = await self._rows(
             """
             UNWIND $rows AS row
             MATCH (e:Entity {dataset_id:$dataset, id:row.id})
             SET e.component_id = row.component_id,
                 e.core_number = row.core_number,
-                e.community_id = row.community_id
+                e.community_id = row.community_id,
+                e.community_rank = row.community_rank,
+                e.analysis_version = $analysis_version
             RETURN count(e) AS updated
             """,
-            {"rows": batch},
+            {"rows": batch, "analysis_version": analysis_version},
         )
         return int(rows[0]["updated"]) if rows else 0
 
@@ -2620,6 +2677,10 @@ def _conflict_property_expression(conflict: str) -> str:
         f"OR ANY(kind IN coalesce(e.conflict_types, []) WHERE kind = '{conflict}')"
         f" {entity_type_conflict}"
     )
+
+
+def _normalize_shards(shards: Sequence[str]) -> tuple[str, ...]:
+    return tuple(sorted({str(shard).strip() for shard in shards if str(shard).strip()}))
 
 
 def _shard_filter_expression() -> str:

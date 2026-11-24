@@ -49,6 +49,11 @@ INDEXES = (
     FOR (e:Entity) ON (e.community_id)
     """,
     """
+    CREATE INDEX entity_community_rank IF NOT EXISTS
+    FOR (e:Entity) ON (e.dataset_id, e.analysis_version, e.community_id,
+                       e.community_rank)
+    """,
+    """
     CREATE INDEX entity_degree IF NOT EXISTS
     FOR (e:Entity) ON (e.degree)
     """,

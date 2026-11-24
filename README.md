@@ -170,6 +170,7 @@ LGP_EMBEDDING_SEARCH_TOP_K=100
 | `kgctl state` | 计数匹配后发布 `GraphState` |
 | `kgctl analyze` | 计算 WCC、K-core、Leiden 和聚合图 |
 | `kgctl hierarchy freeze` / `build` | 冻结已发布的单分片输入，生成并核验离线层级和证据样本。见 [06 实验复现](docs/pilot-06/hierarchy.md) |
+| `kgctl hierarchy build-published` | 为已发布的整图构建供层级浏览使用的离线结构包 |
 | `kgctl alias` | 直接写 ledger 并同步 Neo4j 别名；不使用 HTTP 管理 token |
 | `kgctl generate-eval` | 生成确定性搜索评测集 |
 | `kgctl evaluate` | 调用 API 并计算搜索指标 |
@@ -189,7 +190,7 @@ LGP_EMBEDDING_SEARCH_TOP_K=100
 | `/api/graph/path` | 最多 3 跳 |
 | `/api/graph/components/{id}` | 最多 1,000 节点、2,500 边 |
 | `/api/graph/core` | 最多 1,000 节点、2,500 边 |
-| `/api/graph/communities/{id}` | 最多 1,000 节点、2,500 边 |
+| `/api/graph/communities/{id}` | 前端默认请求 50 节点、100 边；接口最多 1,000 节点、2,500 边，并绑定 `analysis_version` |
 | `/api/graph/isolated` | 每页最多 100，可按名称或 ID 搜索 |
 | `/api/graph/components/cursor` | 稳定游标，可过滤节点数范围和分片 |
 | `/api/quality/entities` | Degree 0/1 审计；可按证据、冲突、审核和分片过滤 |
@@ -200,7 +201,9 @@ LGP_EMBEDDING_SEARCH_TOP_K=100
 
 所有图查询都通过固定参数化 Cypher 执行，并受 `LGP_QUERY_TIMEOUT_SECONDS` 控制。浏览器不能提交任意查询文本。
 
-层级 API 从已验收的离线产物读取。Compose 默认在 `/app/var/hierarchy/current` 查找，也可用 `LGP_HIERARCHY_BUNDLE` 指向指定版本目录。层级产物须与当前已发布的事实图版本一致。
+层级 API 从已验收的离线产物读取。Compose 默认在 `/app/var/hierarchy/current` 查找，也可用 `LGP_HIERARCHY_BUNDLE` 指向指定版本目录。层级产物须与当前已发布的事实图版本及精确快照集合一致。服务启动后在后台预加载并校验 bundle，完成前 `/ready` 和层级 API 返回带 `Retry-After` 的 503；前端会自动重试。
+
+全量图的浏览结构包通过 `kgctl hierarchy build-published --graph-version <已发布图版本> --output <新目录>` 生成。命令使用当前发布的分片集合构建层级，并在安装前校验实体覆盖与层级关系。完成后将 `LGP_HIERARCHY_BUNDLE` 指向该目录。证据样本与社区报告有各自的构建流程。
 
 社区报告需要同时配置 `LGP_COMMUNITY_REPORTS_PATH`、`LGP_COMMUNITY_REPORTS_FROZEN_DIR` 和 `LGP_COMMUNITY_REPORTS_HIERARCHY_DIR`。报告 bundle 未配置或版本不一致时，V2 显示明确的不可用、missing 或 stale 状态。
 

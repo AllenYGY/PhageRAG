@@ -103,5 +103,7 @@ Neo4j 导入结果为 1,638,436 个节点、3,103,803 条关系和 47,595,459 �
 - 隔离服务项目名为 `lgp-full-v1`。本机通过 SSH 将 `127.0.0.1:19681` 转发到服务器同名端口，浏览器使用 [查询子图入口](http://127.0.0.1:19681/?q=CRISPR&node_limit=50&edge_limit=100&max_hops=2&view=query-subgraph)。健康接口返回 `graph_version=full-pilot-00-07-v1`、`sync_in_progress=false`、`schema_warnings=[]`。
 - `127.0.0.1:19680` 仍是 `final-pilot-06-v1`，本次没有执行现网切换。
 - 全量 `aliases.csv` 只有表头，批准 Alias 为 0；vector records 为 0。
-- 全量服务当前没有匹配的 hierarchy bundle，隔离配置中的层级路径为 unavailable。
+- 初次验收仅启用了查询子图。后续为同一全量版本生成并应用社区分析 `80cdee5c9316722f1c1a`，总览显示 250 个社区和 1,500 条聚合连接。
+- 层级浏览已通过 00–07 发布快照构建，隔离服务的 `LGP_HIERARCHY_BUNDLE` 指向 `/app/var/hierarchy/full-pilot-00-07-v1`。层级根覆盖 348,137 个连通分量，最大分量有 1,233,880 个实体。已实测从分量下钻至社区。
+- 最大总览社区的事实图详情查询仍可触发 Neo4j 事务超时。层级浏览的首次冷加载在本次重启后出现过一次 504，预热后的查询通过。
 - 前端构建仍报告约 780.15 kB 的既有大分包警告。

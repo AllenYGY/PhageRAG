@@ -50,6 +50,7 @@ def build_structure(
     seed: int,
     max_depth: int = 3,
     min_split_size: int = 30,
+    allow_self_loops: bool = False,
 ) -> Structure:
     """Build deterministic row data for an unweighted graph in canonical order.
 
@@ -73,7 +74,7 @@ def build_structure(
     if type(min_split_size) is not int or min_split_size < 1:
         raise ValueError("min_split_size must be a positive integer")
 
-    pairs = _index_graph(node_ids, edges)
+    pairs = _index_graph(node_ids, edges, allow_self_loops=allow_self_loops)
     graph = igraph.Graph(n=len(node_ids), edges=pairs, directed=False)
     degrees: list[int] = graph.degree()
     core_numbers: list[int] = graph.coreness()
@@ -173,7 +174,9 @@ def build_structure(
     return result
 
 
-def _index_graph(node_ids: list[str], edges: list[tuple[str, str]]) -> list[tuple[int, int]]:
+def _index_graph(
+    node_ids: list[str], edges: list[tuple[str, str]], *, allow_self_loops: bool
+) -> list[tuple[int, int]]:
     indices = {}
     previous = ""
     for index, entity_id in enumerate(node_ids):
@@ -193,8 +196,12 @@ def _index_graph(node_ids: list[str], edges: list[tuple[str, str]]) -> list[tupl
         if source not in indices or target not in indices:
             raise ValueError("edge endpoint is absent from node IDs")
         pair = (indices[source], indices[target])
-        if pair[0] >= pair[1] or pair <= previous_pair:
-            raise ValueError("edges must be simple, canonical undirected pairs in sorted order")
+        if (
+            pair[0] > pair[1]
+            or (pair[0] == pair[1] and not allow_self_loops)
+            or pair <= previous_pair
+        ):
+            raise ValueError("edges must be unique canonical undirected pairs in sorted order")
         pairs.append(pair)
         previous_pair = pair
     return pairs

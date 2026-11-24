@@ -712,7 +712,7 @@ export default function App() {
     setSelectedEdge(null);
     setEvidence(null);
     try {
-      const subset = await api.community(communityId);
+      const subset = await api.community(communityId, overview?.analysis_version);
       setGraph(graphFromSubset(subset));
       setEntityDetail(null);
       setSelectedNode(null);
@@ -874,17 +874,20 @@ export default function App() {
     setSelectedQualityEntity(null);
     setSelectedComponentId(componentId);
     try {
-      const subset = await api.component(componentId);
+      const subset = await api.component(componentId, componentFilters.shards);
+      const shardScope = componentFilters.shards.join(", ");
+      const shown = formatNumber(subset.nodes.length);
       setGraph(graphFromSubset(subset));
+      setTypeFilter("");
+      setShardFilter("");
       setEntityDetail(null);
       setNeighborPage(null);
       setView({
         kind: "component",
         title: [`连通分量 ${componentId}`, `Component ${componentId}`],
-        subtitle: [
-          `首批 ${formatNumber(subset.nodes.length)} 个实体`,
-          `Entities in the first batch: ${formatNumber(subset.nodes.length)}`
-        ]
+        subtitle: shardScope
+          ? [`来源分片 ${shardScope} · 首批 ${shown} 个实体`, `Source shards ${shardScope} · First ${shown} entities`]
+          : [`首批 ${shown} 个实体`, `First ${shown} entities`]
       });
       if (subset.truncated) {
         setBudgetNotice([
@@ -901,7 +904,8 @@ export default function App() {
 
   const loadComponentPage = async (
     cursor: string | null,
-    filters: { min_nodes: number; max_nodes: number | null; shards: string[] }
+    filters: ComponentCursorFilters,
+    cursorStack = componentCursorStack
   ) => {
     setLoading(true);
     setError(null);
@@ -914,7 +918,9 @@ export default function App() {
     try {
       const page = await api.componentIndex(filters, cursor, 50);
       setComponentPage(page);
+      setComponentFilters({ ...filters, ...page.filters });
       setComponentCursor(cursor);
+      setComponentCursorStack(cursorStack);
       setSelectedComponentId(null);
       setGraph({ nodes: [], edges: [] });
       setView({
@@ -933,23 +939,7 @@ export default function App() {
   };
 
   const openComponentIndex = async () => {
-    const applied = {
-      ...componentFilterDraft,
-      shards: [...componentFilterDraft.shards]
-    };
-    setComponentFilters(applied);
-    setComponentCursorStack([]);
-    await loadComponentPage(null, applied);
-  };
-
-  const applyComponentFilters = async () => {
-    const applied = {
-      ...componentFilterDraft,
-      shards: [...componentFilterDraft.shards]
-    };
-    setComponentFilters(applied);
-    setComponentCursorStack([]);
-    await loadComponentPage(null, applied);
+    await loadComponentPage(null, componentFilterDraft, []);
   };
 
   const resetComponentFilters = async () => {
@@ -958,17 +948,17 @@ export default function App() {
       shards: [] as string[]
     };
     setComponentFilterDraft(reset);
-    setComponentFilters(reset);
-    setComponentCursorStack([]);
-    await loadComponentPage(null, reset);
+    await loadComponentPage(null, reset, []);
   };
 
   const nextComponentPage = async () => {
     if (!componentPage?.next_cursor) {
       return;
     }
-    setComponentCursorStack((current) => [...current, componentCursor]);
-    await loadComponentPage(componentPage.next_cursor, componentFilters);
+    await loadComponentPage(componentPage.next_cursor, componentFilters, [
+      ...componentCursorStack,
+      componentCursor
+    ]);
   };
 
   const previousComponentPage = async () => {
@@ -976,8 +966,7 @@ export default function App() {
       return;
     }
     const previous = componentCursorStack[componentCursorStack.length - 1];
-    setComponentCursorStack((current) => current.slice(0, -1));
-    await loadComponentPage(previous, componentFilters);
+    await loadComponentPage(previous, componentFilters, componentCursorStack.slice(0, -1));
   };
 
   const selectComponent = (component: ComponentCursorSummary) => {
@@ -1383,7 +1372,7 @@ export default function App() {
                 draft={componentFilterDraft}
                 loading={loading}
                 onChange={setComponentFilterDraft}
-                onApply={() => void applyComponentFilters()}
+                onApply={() => void openComponentIndex()}
                 onReset={() => void resetComponentFilters()}
               />
               <div className="browse-results">

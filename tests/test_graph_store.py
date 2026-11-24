@@ -51,6 +51,7 @@ def _rows_with_state(
                 {
                     "state": {
                         "graph_version": "v1",
+                        "analysis_version": "analysis-1",
                         "sync_in_progress": False,
                     }
                 }
@@ -89,6 +90,54 @@ def test_isolated_text_filter_is_applied_to_the_total_count() -> None:
         asyncio.run(store.close())
     assert page.total == 1
     assert [item.source_id for item in page.items] == ["rare"]
+
+
+def test_community_subset_is_bound_to_analysis_and_stable_rank() -> None:
+    store = GraphStore(Settings(neo4j_password=SecretStr("test")))
+    observations: list[tuple[str, dict[str, Any]]] = []
+
+    async def fake_rows(
+        query: str,
+        parameters: dict[str, Any] | None = None,
+    ) -> list[dict[str, Any]]:
+        params = parameters or {}
+        observations.append((query, params))
+        if "RETURN properties(e) AS entity" in query:
+            assert "analysis_version:$analysis_version" in query
+            assert "ORDER BY e.community_rank, e.id" in query
+            assert params["analysis_version"] == "analysis-1"
+            assert params["community_id"] == 51
+            assert params["limit"] == 1
+            return [{"entity": _entity("representative", degree=17)}]
+        if "RELATED_TO" in query:
+            assert params["ids"] == ["e:representative"]
+            return []
+        raise AssertionError(query)
+
+    object.__setattr__(store, "_rows", _rows_with_state(fake_rows))
+    try:
+        subset = asyncio.run(
+            store.community_subset(
+                51,
+                analysis_version="analysis-1",
+                node_limit=1,
+                edge_limit=10,
+            )
+        )
+        with pytest.raises(GraphReadUnavailable, match="analysis changed"):
+            asyncio.run(
+                store.community_subset(
+                    51,
+                    analysis_version="analysis-2",
+                    node_limit=1,
+                    edge_limit=10,
+                )
+            )
+    finally:
+        asyncio.run(store.close())
+
+    assert [node["source_id"] for node in subset.nodes] == ["representative"]
+    assert subset.truncated is True
 
 
 def _async_value(value: str) -> Callable[[], Awaitable[str]]:
@@ -1567,6 +1616,9 @@ def test_schema_defines_normalized_and_audit_indexes() -> None:
     assert "entity_name_normalized" in statements
     assert "e.normalized_name" in statements
     assert "entity_quarantine_status" in statements
+    assert "entity_community_rank" in statements
+    assert "e.dataset_id, e.analysis_version, e.community_id" in statements
+    assert "e.community_rank" in statements
 
 
 def test_hybrid_search_fuses_fulltext_and_vector_recall() -> None:
