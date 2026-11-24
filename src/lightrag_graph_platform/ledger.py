@@ -720,6 +720,190 @@ class Ledger:
             [dataset_id, validated, timestamp],
         )
 
+    def prune_artifact_noise(
+        self,
+        dataset_id: str,
+        *,
+        dry_run: bool = False,
+    ) -> dict[str, Any]:
+        """Remove non-domain document-artifact / pipeline-leakage entities and incident edges.
+
+        Intended for creating a clean derived graph version on an independent ledger copy
+        while leaving the raw Parquet lake and prior graph versions untouched.
+        """
+        from lightrag_graph_platform.noise_filter import (
+            NOISE_RULES,
+            artifact_noise_sql_predicate,
+        )
+
+        predicate = (
+            f"({artifact_noise_sql_predicate('name')} "
+            f"OR {artifact_noise_sql_predicate('source_id')})"
+        )
+        matched_rows = self.connection.execute(
+            f"""
+            SELECT DISTINCT entity_key
+            FROM entity_occurrences
+            WHERE dataset_id = ? AND {predicate}
+            """,
+            [dataset_id],
+        ).fetchall()
+        matched_keys = [str(row[0]) for row in matched_rows]
+
+        category_counts: dict[str, int] = {}
+        for category, pattern in NOISE_RULES:
+            escaped = pattern.replace("'", "''")
+            cnt_row = self.connection.execute(
+                f"""
+                SELECT count(DISTINCT entity_key)
+                FROM entity_occurrences
+                WHERE dataset_id = ?
+                  AND (
+                    regexp_matches(trim(name), '{escaped}')
+                    OR regexp_matches(trim(source_id), '{escaped}')
+                  )
+                """,
+                [dataset_id],
+            ).fetchone()
+            category_counts[category] = int(cnt_row[0]) if cnt_row else 0
+
+        before_counts = self.current_counts(dataset_id)
+        if not matched_keys:
+            return {
+                "dataset_id": dataset_id,
+                "dry_run": dry_run,
+                "matched_entity_keys": 0,
+                "pruned_entity_occurrences": 0,
+                "pruned_edge_occurrences": 0,
+                "pruned_evidence_refs": 0,
+                "category_counts": category_counts,
+                "before": before_counts.model_dump(),
+                "after": before_counts.model_dump(),
+            }
+
+        self.connection.execute("DROP TABLE IF EXISTS _prune_noise_keys")
+        self.connection.execute(
+            f"""
+            CREATE TEMP TABLE _prune_noise_keys AS
+            SELECT DISTINCT entity_key
+            FROM entity_occurrences
+            WHERE dataset_id = ? AND {predicate}
+            """,
+            [dataset_id],
+        )
+        self.connection.execute("DROP TABLE IF EXISTS _prune_noise_edge_keys")
+        self.connection.execute(
+            """
+            CREATE TEMP TABLE _prune_noise_edge_keys AS
+            SELECT DISTINCT edge_key
+            FROM edge_occurrences
+            WHERE dataset_id = ?
+              AND (
+                source_key IN (SELECT entity_key FROM _prune_noise_keys)
+                OR target_key IN (SELECT entity_key FROM _prune_noise_keys)
+              )
+            """,
+            [dataset_id],
+        )
+        ent_occ_row = self.connection.execute(
+            """
+            SELECT count(*) FROM entity_occurrences
+            WHERE dataset_id = ?
+              AND entity_key IN (SELECT entity_key FROM _prune_noise_keys)
+            """,
+            [dataset_id],
+        ).fetchone()
+        edge_occ_row = self.connection.execute(
+            """
+            SELECT count(*) FROM edge_occurrences
+            WHERE dataset_id = ?
+              AND (
+                source_key IN (SELECT entity_key FROM _prune_noise_keys)
+                OR target_key IN (SELECT entity_key FROM _prune_noise_keys)
+              )
+            """,
+            [dataset_id],
+        ).fetchone()
+        ev_row = self.connection.execute(
+            """
+            SELECT count(*) FROM evidence_refs
+            WHERE dataset_id = ?
+              AND (
+                (object_kind = 'entity'
+                 AND object_key IN (SELECT entity_key FROM _prune_noise_keys))
+                OR (object_kind = 'edge'
+                    AND object_key IN (SELECT edge_key FROM _prune_noise_edge_keys))
+              )
+            """,
+            [dataset_id],
+        ).fetchone()
+        pruned_ent_occ = int(ent_occ_row[0]) if ent_occ_row else 0
+        pruned_edge_occ = int(edge_occ_row[0]) if edge_occ_row else 0
+        pruned_ev = int(ev_row[0]) if ev_row else 0
+
+        if not dry_run:
+            self.connection.execute("BEGIN TRANSACTION")
+            try:
+                self.connection.execute(
+                    """
+                    DELETE FROM evidence_refs
+                    WHERE dataset_id = ?
+                      AND (
+                        (object_kind = 'entity'
+                         AND object_key IN (SELECT entity_key FROM _prune_noise_keys))
+                        OR (object_kind = 'edge'
+                            AND object_key IN (SELECT edge_key FROM _prune_noise_edge_keys))
+                      )
+                    """,
+                    [dataset_id],
+                )
+                self.connection.execute(
+                    """
+                    DELETE FROM edge_occurrences
+                    WHERE dataset_id = ?
+                      AND (
+                        source_key IN (SELECT entity_key FROM _prune_noise_keys)
+                        OR target_key IN (SELECT entity_key FROM _prune_noise_keys)
+                      )
+                    """,
+                    [dataset_id],
+                )
+                self.connection.execute(
+                    """
+                    DELETE FROM entity_vectors
+                    WHERE dataset_id = ?
+                      AND entity_key IN (SELECT entity_key FROM _prune_noise_keys)
+                    """,
+                    [dataset_id],
+                )
+                self.connection.execute(
+                    """
+                    DELETE FROM entity_occurrences
+                    WHERE dataset_id = ?
+                      AND entity_key IN (SELECT entity_key FROM _prune_noise_keys)
+                    """,
+                    [dataset_id],
+                )
+                self.connection.execute("COMMIT")
+            except Exception:
+                self.connection.execute("ROLLBACK")
+                raise
+
+        self.connection.execute("DROP TABLE IF EXISTS _prune_noise_edge_keys")
+        self.connection.execute("DROP TABLE IF EXISTS _prune_noise_keys")
+        after_counts = self.current_counts(dataset_id)
+        return {
+            "dataset_id": dataset_id,
+            "dry_run": dry_run,
+            "matched_entity_keys": len(matched_keys),
+            "pruned_entity_occurrences": pruned_ent_occ,
+            "pruned_edge_occurrences": pruned_edge_occ,
+            "pruned_evidence_refs": pruned_ev,
+            "category_counts": category_counts,
+            "before": before_counts.model_dump(),
+            "after": after_counts.model_dump(),
+        }
+
     def current_shards(self, dataset_id: str) -> tuple[str, ...]:
         rows = self.connection.execute(
             """

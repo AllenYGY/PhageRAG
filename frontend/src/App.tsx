@@ -72,8 +72,11 @@ const GRAPH_CHANGED: Message = [
 
 const EMPTY_VIEW: CurrentView = {
   kind: "overview",
-  title: ["全局社区图", "Community map"],
-  subtitle: ["选择一个社区，查看其中的实体和关系。", "Select a community to explore its entities and relationships."]
+  title: ["图谱拓扑总览", "Graph overview"],
+  subtitle: [
+    "查看全库拓扑统计、节点度分布、连通分量与分片覆盖情况。",
+    "Inspect global topology statistics, node degree distribution, connected components, and shard coverage."
+  ]
 };
 
 const HIERARCHY_VIEW: CurrentView = {
@@ -546,8 +549,12 @@ export default function App() {
               : statusError
                 ? t("服务离线", "Offline")
                 : t("检查中", "Checking");
-  const showGraph = view.kind !== "components" && view.kind !== "hierarchy" &&
-    view.kind !== "query" && view.kind !== "rag" &&
+  const showGraph =
+    view.kind !== "overview" &&
+    view.kind !== "components" &&
+    view.kind !== "hierarchy" &&
+    view.kind !== "query" &&
+    view.kind !== "rag" &&
     (view.kind !== "audit" || Boolean(selectedNode || selectedEdge));
 
   const submitSearch = async (event: FormEvent) => {
@@ -1243,7 +1250,7 @@ export default function App() {
 
       <div
         className={
-          view.kind === "query" || view.kind === "rag"
+          view.kind === "overview" || view.kind === "query" || view.kind === "rag"
             ? "workspace query-subgraph-workspace"
             : "workspace"
         }

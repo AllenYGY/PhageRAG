@@ -315,6 +315,15 @@ def _parser() -> argparse.ArgumentParser:
     capacity.add_argument("--soft-docs", type=int, default=8_000)
     capacity.add_argument("--hard-docs", type=int, default=12_000)
     capacity.set_defaults(handler=_shard_capacity)
+
+    prune = subcommands.add_parser(
+        "prune-noise",
+        help="prune non-domain document-artifact and pipeline-leakage entities from a ledger copy",
+    )
+    prune.add_argument("--ledger", type=Path, required=True)
+    prune.add_argument("--dataset", required=True)
+    prune.add_argument("--dry-run", action="store_true")
+    prune.set_defaults(handler=_prune_noise)
     return parser
 
 
@@ -1007,6 +1016,13 @@ def _shard_capacity(args: argparse.Namespace) -> int:
             hard_docs=args.hard_docs,
         ),
     )
+    print(json.dumps(report, ensure_ascii=False, indent=2))
+    return 0
+
+
+def _prune_noise(args: argparse.Namespace) -> int:
+    with Ledger(args.ledger, read_only=args.dry_run) as ledger:
+        report = ledger.prune_artifact_noise(args.dataset, dry_run=args.dry_run)
     print(json.dumps(report, ensure_ascii=False, indent=2))
     return 0
 

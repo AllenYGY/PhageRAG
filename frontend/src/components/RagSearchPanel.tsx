@@ -114,7 +114,7 @@ export function RagSearchPanel({ initialQuery = "", onExploreSubgraph }: Props) 
             required
           />
           <button type="submit" disabled={submitting || query.trim().length < 2}>
-            {submitting ? t("并发检索中…", "Querying 8 shards…") : t("并发检索", "Search 8 shards")}
+            {submitting ? t("搜索中…", "Searching…") : t("搜索", "Search")}
           </button>
         </div>
         <div className="rag-controls">
