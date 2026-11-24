@@ -21,8 +21,12 @@ import type {
   QuerySubgraphOptions,
   QuerySubgraphResponse,
   QualitySummary,
+  RagGatewayHealth,
+  RagQueryRequest,
+  RagQueryResponse,
   ReadinessResponse,
-  SearchResult
+  SearchResult,
+  TopologyOverview
 } from "./types";
 
 interface SearchPage {
@@ -154,7 +158,15 @@ export const api = {
   health: () => request<GraphHealth>("/api/health"),
   stats: () => request<QualitySummary>("/api/graph/stats"),
   overview: () => request<OverviewResponse>("/api/graph/overview"),
-  hierarchy: (parentId: string | null, cursor: string | null, signal: AbortSignal, limit = 30) => {
+  topology: () => request<TopologyOverview>("/api/graph/topology"),
+  ragHealth: (signal?: AbortSignal) => request<RagGatewayHealth>("/api/rag/health", { signal }),
+  ragQuery: (payload: RagQueryRequest, signal?: AbortSignal) =>
+    request<RagQueryResponse>("/api/rag/query", {
+      method: "POST",
+      body: JSON.stringify(payload),
+      signal
+    }),
+  hierarchy: (parentId: string | null, cursor: string | null, signal: AbortSignal, limit = 50) => {
     const path = parentId === null
       ? "/api/hierarchy"
       : `/api/hierarchy/${encodeURIComponent(parentId)}/children`;

@@ -104,12 +104,103 @@ export interface CommunityReportPage {
   report: GroundedCommunityReport | null;
 }
 
+export interface DegreeBucket {
+  label: string;
+  min_degree: number;
+  max_degree: number | null;
+  node_count: number;
+  ratio: number;
+}
+
+export interface DegreeLogPoint {
+  degree: number;
+  node_count: number;
+}
+
+export interface ShardTopologyStat {
+  shard_id: string;
+  nodes: number;
+  edges: number;
+}
+
+export interface TopologyOverview {
+  graph_version: string;
+  analysis_version: string;
+  nodes: number;
+  edges: number;
+  isolated_nodes: number;
+  degree_one_nodes: number;
+  avg_degree: number;
+  median_degree: number;
+  p90_degree: number;
+  p95_degree: number;
+  max_degree: number;
+  density: number;
+  component_count: number;
+  largest_component_nodes: number;
+  largest_component_ratio: number;
+  max_core_number: number;
+  community_count: number;
+  shard_count: number;
+  degree_buckets: DegreeBucket[];
+  degree_log_points: DegreeLogPoint[];
+  shard_stats: ShardTopologyStat[];
+}
+
 export interface OverviewResponse {
   graph_version: string;
   analysis_version: string;
   nodes: Array<Record<string, unknown>>;
   edges: Array<Record<string, unknown>>;
   communities: Array<Record<string, unknown>>;
+  topology?: TopologyOverview | null;
+}
+
+export interface RagShardStatus {
+  shard: string;
+  ok: boolean;
+  elapsed_seconds?: number | null;
+  status_code?: number | null;
+  error?: string | null;
+}
+
+export interface RagGatewayHealth {
+  configured: boolean;
+  status: "healthy" | "degraded" | "unhealthy" | "unconfigured";
+  shards_total: number;
+  shards_ok: number;
+  shards: RagShardStatus[];
+  detail?: string | null;
+}
+
+export type RagQueryMode = "mix" | "hybrid" | "local" | "global" | "naive";
+
+export interface RagQueryRequest {
+  query: string;
+  mode?: RagQueryMode;
+  top_k?: number;
+  max_chunks?: number;
+  max_references?: number;
+  include_subgraph_links?: boolean;
+}
+
+export interface RagReference {
+  reference_id: string;
+  file_path: string;
+  shard?: string | null;
+}
+
+export interface RagQueryResponse {
+  query: string;
+  mode: string;
+  answer: string;
+  references: RagReference[];
+  shards_total: number;
+  shards_ok: number;
+  partial: boolean;
+  elapsed_seconds: number;
+  shards: RagShardStatus[];
+  related_entities: SearchResult[];
 }
 
 export interface SearchResult {

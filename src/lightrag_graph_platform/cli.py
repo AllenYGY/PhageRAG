@@ -87,6 +87,13 @@ def _parser() -> argparse.ArgumentParser:
     build.add_argument("--output", type=Path, required=True)
     build.add_argument("--ledger", type=Path, required=True)
     build.add_argument("--graph-version")
+    build.add_argument(
+        "--min-degree",
+        type=int,
+        choices=(0, 1),
+        default=None,
+        help="filter isolated nodes (1) or keep all entities (0) in the Neo4j projection",
+    )
     build.set_defaults(handler=_build)
 
     verify = subcommands.add_parser("verify", help="verify ledger counts or exact Neo4j contents")
@@ -165,6 +172,11 @@ def _parser() -> argparse.ArgumentParser:
     hierarchy_published.add_argument("--dataset")
     hierarchy_published.add_argument("--graph-version", required=True)
     hierarchy_published.add_argument("--output", type=Path, required=True)
+    hierarchy_published.add_argument("--max-depth", type=int, default=8)
+    hierarchy_published.add_argument("--min-children", type=int, default=10)
+    hierarchy_published.add_argument("--max-children", type=int, default=25)
+    hierarchy_published.add_argument("--max-leaf-size", type=int, default=50)
+    hierarchy_published.add_argument("--legacy-wcc", action="store_true")
     hierarchy_published.set_defaults(handler=_hierarchy_build_published)
 
     alias = subcommands.add_parser("alias", help="record and sync an alias candidate")
@@ -288,6 +300,21 @@ def _parser() -> argparse.ArgumentParser:
     vectors.add_argument("--scan-count", action="store_true")
     vectors.add_argument("--expected-dimension", type=int)
     vectors.set_defaults(handler=_inspect_vectors)
+
+    capacity = subcommands.add_parser(
+        "shard-capacity",
+        help="audit per-shard sizes and advise when to seal/create a new shard",
+    )
+    capacity.add_argument("--source-root", type=Path)
+    capacity.add_argument("--ledger", type=Path)
+    capacity.add_argument("--dataset")
+    capacity.add_argument("--soft-entities", type=int, default=250_000)
+    capacity.add_argument("--hard-entities", type=int, default=350_000)
+    capacity.add_argument("--soft-graphml-mb", type=float, default=500.0)
+    capacity.add_argument("--hard-graphml-mb", type=float, default=800.0)
+    capacity.add_argument("--soft-docs", type=int, default=8_000)
+    capacity.add_argument("--hard-docs", type=int, default=12_000)
+    capacity.set_defaults(handler=_shard_capacity)
     return parser
 
 
@@ -337,6 +364,7 @@ def _build(args: argparse.Namespace) -> int:
         args.ledger,
         graph_version=args.graph_version,
         manifest_path=args.manifest,
+        min_degree=args.min_degree,
     )
     print(report.model_dump_json(indent=2))
     return 0
@@ -501,7 +529,15 @@ def _hierarchy_build_published(args: argparse.Namespace) -> int:
 
     settings = _settings(args)
     manifest = build_published_hierarchy(
-        settings.ledger_path, settings.dataset_id, args.graph_version, args.output
+        settings.ledger_path,
+        settings.dataset_id,
+        args.graph_version,
+        args.output,
+        bounded_fanout=not args.legacy_wcc,
+        max_depth=args.max_depth,
+        min_children=args.min_children,
+        max_children=args.max_children,
+        max_leaf_size=args.max_leaf_size,
     )
     print(json.dumps(manifest, ensure_ascii=False, indent=2))
     return 0
@@ -949,6 +985,30 @@ def _verification_passed(result: dict[str, object]) -> bool:
     if isinstance(neo4j, dict):
         return bool(neo4j.get("verified"))
     return True
+
+
+def _shard_capacity(args: argparse.Namespace) -> int:
+    from lightrag_graph_platform.shard_capacity import (
+        CapacityThresholds,
+        inspect_shard_capacity,
+    )
+
+    settings = _settings(args, use_ledger=args.ledger is not None)
+    report = inspect_shard_capacity(
+        source_root=args.source_root,
+        ledger_path=args.ledger,
+        dataset_id=settings.dataset_id if args.ledger is not None else args.dataset,
+        thresholds=CapacityThresholds(
+            soft_entities=args.soft_entities,
+            hard_entities=args.hard_entities,
+            soft_graphml_mb=args.soft_graphml_mb,
+            hard_graphml_mb=args.hard_graphml_mb,
+            soft_docs=args.soft_docs,
+            hard_docs=args.hard_docs,
+        ),
+    )
+    print(json.dumps(report, ensure_ascii=False, indent=2))
+    return 0
 
 
 if __name__ == "__main__":

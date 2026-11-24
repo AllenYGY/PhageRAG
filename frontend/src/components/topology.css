@@ -1,0 +1,145 @@
+.topology-panel {
+  display: grid;
+  gap: 14px;
+  margin-bottom: 16px;
+  padding: 16px 18px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.topology-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.topology-header h2 {
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.topology-header p {
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.topology-mode-toggle {
+  display: inline-flex;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  overflow: hidden;
+  background: var(--wash);
+}
+
+.topology-mode-toggle button {
+  padding: 5px 11px;
+  font-size: 0.82rem;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+}
+
+.topology-mode-toggle button[aria-pressed="true"] {
+  background: var(--accent);
+  color: #fff;
+  font-weight: 600;
+}
+
+.topology-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
+  gap: 10px;
+}
+
+.topology-kpi {
+  padding: 10px 12px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.topology-kpi dt {
+  font-size: 0.76rem;
+  color: var(--muted);
+  margin-bottom: 4px;
+}
+
+.topology-kpi dd {
+  font-family: var(--mono);
+  font-size: 1.02rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.topology-kpi small {
+  display: block;
+  margin-top: 2px;
+  font-size: 0.73rem;
+  color: var(--muted);
+  font-family: inherit;
+  font-weight: 400;
+}
+
+.topology-chart-card {
+  padding: 12px 14px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.topology-chart-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.topology-bars-caption {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+.topology-shards {
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}
+
+.topology-shards summary {
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.topology-shard-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.topology-shard-item {
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--paper);
+  font-size: 0.8rem;
+}
+
+.topology-shard-item strong {
+  display: block;
+  font-family: var(--mono);
+  margin-bottom: 2px;
+}
+
+.topology-shard-item span {
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 0.76rem;
+}

@@ -286,7 +286,12 @@ def _load_bundle(root: Path, dataset_id: str, graph_version: str | None) -> _Bun
 
     groups: dict[str, HierarchyItem] = {}
     children: dict[str | None, list[str]] = defaultdict(list)
-    for row in _rows(root / _NODES, ["id", "parent_id", "level", "kind", "member_count"]):
+    node_columns = ["id", "parent_id", "level", "kind", "member_count"]
+    if "name" in pq.ParquetFile(root / _NODES).schema_arrow.names:
+        node_columns.append("name")
+    for row in _rows(root / _NODES, node_columns):
+        if row.get("name") is None:
+            row.pop("name", None)
         group = HierarchyItem.model_validate(row)
         if group.id in groups or group.kind == "entity":
             raise ValueError("invalid hierarchy group")

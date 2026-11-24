@@ -163,6 +163,7 @@ def build_snapshot(
     *,
     graph_version: str | None = None,
     manifest_path: Path | None = None,
+    min_degree: int | None = None,
 ) -> BuildReport:
     lake_root = (
         manifest_lake_root(manifest_path)
@@ -195,6 +196,19 @@ def build_snapshot(
             raise ValueError(
                 "cannot prepare a new graph version while another version is pending: "
                 f"pending={pending_version} requested={version}"
+            )
+        existing_min_degree = ledger.min_degree(manifest.dataset_id)
+        effective_min_degree = existing_min_degree if min_degree is None else int(min_degree)
+        if isinstance(min_degree, bool) or effective_min_degree not in (0, 1):
+            raise ValueError("min_degree must be 0 or 1")
+        if (
+            min_degree is not None
+            and ledger.published_version(manifest.dataset_id) != "unpublished"
+            and effective_min_degree != existing_min_degree
+        ):
+            raise ValueError(
+                "cannot change min_degree on an already published ledger; "
+                "build the filtered graph version in an independent ledger and Neo4j volume"
             )
         for shard in manifest.shards:
             graph_path = shard_file_path(shard, "graph", lake_root=lake_root)
@@ -287,10 +301,16 @@ def build_snapshot(
         completed = datetime.now(UTC)
         snapshot_map = {shard.shard_id: shard.snapshot_id for shard in manifest.shards}
         with ledger.transaction():
+            ledger.set_min_degree(manifest.dataset_id, effective_min_degree, completed)
             ledger.activate_snapshots(manifest.dataset_id, snapshot_map, completed)
-            counts = ledger.current_counts(manifest.dataset_id)
+            counts = ledger.current_counts(
+                manifest.dataset_id, min_degree=effective_min_degree
+            )
             paths = ledger.export_current(
-                manifest.dataset_id, output_root / "neo4j-import", version
+                manifest.dataset_id,
+                output_root / "neo4j-import",
+                version,
+                min_degree=effective_min_degree,
             )
             ledger.stage_version(
                 manifest.dataset_id,
@@ -308,6 +328,7 @@ def build_snapshot(
             counts=counts,
             evidence=EvidenceCounts(**evidence_totals),
             evidence_diagnostics=tuple(evidence_diagnostics),
+            min_degree=effective_min_degree,
             output_directory=output_root,
         )
         publish_report(paths.report, report, conflicts, paths)

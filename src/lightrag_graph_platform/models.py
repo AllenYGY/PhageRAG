@@ -222,6 +222,7 @@ class BuildReport(BaseModel):
     counts: GraphCounts
     evidence: EvidenceCounts = Field(default_factory=EvidenceCounts)
     evidence_diagnostics: tuple[dict[str, str], ...] = ()
+    min_degree: int = 0
     output_directory: Path
 
 
@@ -605,6 +606,57 @@ class PathResponse(GraphSubset):
     hops: int = 0
 
 
+class DegreeBucket(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    label: str
+    min_degree: int
+    max_degree: int | None = None
+    node_count: int
+    ratio: float
+
+
+class DegreeLogPoint(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    degree: int
+    node_count: int
+
+
+class ShardTopologyStat(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    shard_id: str
+    nodes: int
+    edges: int
+
+
+class TopologyOverview(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    graph_version: str
+    analysis_version: str
+    nodes: int
+    edges: int
+    isolated_nodes: int
+    degree_one_nodes: int
+    avg_degree: float
+    median_degree: float
+    p90_degree: int
+    p95_degree: int
+    max_degree: int
+    density: float
+    component_count: int
+    largest_component_nodes: int
+    largest_component_ratio: float
+    max_core_number: int
+    community_count: int
+    shard_count: int
+    degree_buckets: list[DegreeBucket] = Field(default_factory=list)
+    degree_log_points: list[DegreeLogPoint] = Field(default_factory=list)
+    shard_stats: list[ShardTopologyStat] = Field(default_factory=list)
+
+
 class OverviewResponse(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -613,6 +665,7 @@ class OverviewResponse(BaseModel):
     nodes: list[dict[str, object]]
     edges: list[dict[str, object]]
     communities: list[dict[str, object]]
+    topology: TopologyOverview | None = None
 
 
 class AnalysisReport(BaseModel):
@@ -681,4 +734,59 @@ class ImportPaths(BaseModel):
     edge_conflicts_csv: Path
     ledger: Path
     report: Path
+
+
+class RagShardStatus(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    shard: str
+    ok: bool
+    elapsed_seconds: float | None = None
+    status_code: int | None = None
+    error: str | None = None
+
+
+class RagGatewayHealth(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    configured: bool
+    status: Literal["healthy", "degraded", "unhealthy", "unconfigured"]
+    shards_total: int = 0
+    shards_ok: int = 0
+    shards: list[RagShardStatus] = Field(default_factory=list)
+    detail: str | None = None
+
+
+class RagQueryRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    query: str = Field(min_length=2, max_length=2000)
+    mode: Literal["mix", "hybrid", "local", "global", "naive"] = "mix"
+    top_k: int = Field(default=5, ge=1, le=50)
+    max_chunks: int = Field(default=40, ge=1, le=200)
+    max_references: int = Field(default=60, ge=1, le=200)
+    include_subgraph_links: bool = True
+
+
+class RagReference(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    reference_id: str
+    file_path: str
+    shard: str | None = None
+
+
+class RagQueryResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    query: str
+    mode: str
+    answer: str
+    references: list[RagReference] = Field(default_factory=list)
+    shards_total: int = 0
+    shards_ok: int = 0
+    partial: bool = False
+    elapsed_seconds: float = 0.0
+    shards: list[RagShardStatus] = Field(default_factory=list)
+    related_entities: list[SearchResult] = Field(default_factory=list)
 

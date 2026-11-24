@@ -4,6 +4,8 @@ import { api, summarizeMetrics } from "./api";
 import { GraphCanvas } from "./components/GraphCanvas";
 import { HierarchyBrowser } from "./components/HierarchyBrowser";
 import { QuerySubgraph } from "./components/QuerySubgraph";
+import { RagSearchPanel } from "./components/RagSearchPanel";
+import { TopologyOverviewPanel } from "./components/TopologyOverviewPanel";
 import {
   ComponentCursorList,
   ComponentFilterControls,
@@ -46,6 +48,7 @@ type ViewKind =
   | "component"
   | "hierarchy"
   | "query"
+  | "rag"
   | "core"
   | "audit";
 
@@ -85,6 +88,15 @@ const QUERY_SUBGRAPH_VIEW: CurrentView = {
   subtitle: [
     "从主题或实体出发，在有界范围内查看相关节点、关系与证据。",
     "Start from a topic or entity to inspect relevant nodes, relationships, and evidence within a bounded graph."
+  ]
+};
+
+const RAG_SEARCH_VIEW: CurrentView = {
+  kind: "rag",
+  title: ["8 分片并发检索", "8-Shard RAG Search"],
+  subtitle: [
+    "并发检索 8 个 LightRAG 分片并汇总答案与文献引用，可一键联动知识图谱子图。",
+    "Query all 8 LightRAG shards concurrently with cited answers and one-click KG subgraph exploration."
   ]
 };
 
@@ -310,6 +322,7 @@ export default function App() {
     const requested = new URLSearchParams(window.location.search).get("view");
     if (requested === "hierarchy") return HIERARCHY_VIEW;
     if (requested === "overview") return EMPTY_VIEW;
+    if (requested === "rag") return RAG_SEARCH_VIEW;
     return QUERY_SUBGRAPH_VIEW;
   });
   const [search, setSearch] = useState("");
@@ -443,15 +456,18 @@ export default function App() {
         ? "hierarchy"
         : view.kind === "query"
           ? "query-subgraph"
-          : view.kind === "overview"
-            ? "overview"
-            : null;
+          : view.kind === "rag"
+            ? "rag"
+            : view.kind === "overview"
+              ? "overview"
+              : null;
     if (target && requested !== target) {
       url.searchParams.set("view", target);
     } else if (
       !target &&
       (requested === "hierarchy" ||
         requested === "query-subgraph" ||
+        requested === "rag" ||
         requested === "overview")
     ) {
       url.searchParams.delete("view");
@@ -531,7 +547,7 @@ export default function App() {
                 ? t("服务离线", "Offline")
                 : t("检查中", "Checking");
   const showGraph = view.kind !== "components" && view.kind !== "hierarchy" &&
-    view.kind !== "query" &&
+    view.kind !== "query" && view.kind !== "rag" &&
     (view.kind !== "audit" || Boolean(selectedNode || selectedEdge));
 
   const submitSearch = async (event: FormEvent) => {
@@ -1044,6 +1060,20 @@ export default function App() {
     setView(HIERARCHY_VIEW);
   };
 
+  const openRagSearch = () => {
+    setEntityDetail(null);
+    setNeighborPage(null);
+    setNeighborGroups(null);
+    setSelectedNode(null);
+    setSelectedEdge(null);
+    setEvidence(null);
+    setSelectedQualityEntity(null);
+    setReviewNotice(null);
+    setBudgetNotice(null);
+    setError(null);
+    setView(RAG_SEARCH_VIEW);
+  };
+
   const openQuerySubgraph = (queryToOpen?: string) => {
     setEntityDetail(null);
     setNeighborPage(null);
@@ -1213,7 +1243,7 @@ export default function App() {
 
       <div
         className={
-          view.kind === "query"
+          view.kind === "query" || view.kind === "rag"
             ? "workspace query-subgraph-workspace"
             : "workspace"
         }
@@ -1243,6 +1273,14 @@ export default function App() {
             >
               <span className="nav-symbol nav-query" aria-hidden="true" />
               <span>{t("实体探索", "Explore")}</span>
+            </button>
+            <button
+              type="button"
+              aria-current={view.kind === "rag" ? "page" : undefined}
+              onClick={openRagSearch}
+            >
+              <span className="nav-symbol nav-query" aria-hidden="true" />
+              <span>{t("8分片 RAG", "RAG Search")}</span>
             </button>
             <button
               type="button"
@@ -1302,12 +1340,21 @@ export default function App() {
               {!overview && <button type="button" onClick={() => void loadInitial()}>{t("重新加载", "Reload")}</button>}
             </div>
           )}
+          {view.kind === "overview" && overview?.topology && (
+            <TopologyOverviewPanel topology={overview.topology} />
+          )}
           {view.kind === "hierarchy" && (
             <HierarchyBrowser
               selectedEntityId={entityDetail?.id}
               entityLoading={loading}
               onOpenEntity={(id, graphVersion) =>
                 void loadEntity(id, { keepView: true, openEvidence: true, graphVersion })}
+            />
+          )}
+          {view.kind === "rag" && (
+            <RagSearchPanel
+              initialQuery={search}
+              onExploreSubgraph={(q) => openQuerySubgraph(q)}
             />
           )}
           {view.kind === "query" && (

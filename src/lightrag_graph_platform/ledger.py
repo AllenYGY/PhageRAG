@@ -202,6 +202,11 @@ CREATE TABLE IF NOT EXISTS published_versions (
   analysis_version VARCHAR,
   published_at TIMESTAMP NOT NULL
 );
+CREATE TABLE IF NOT EXISTS dataset_policies (
+  dataset_id VARCHAR PRIMARY KEY,
+  min_degree INTEGER NOT NULL DEFAULT 0,
+  updated_at TIMESTAMP NOT NULL
+);
 CREATE TABLE IF NOT EXISTS sync_jobs (
   job_id VARCHAR PRIMARY KEY,
   dataset_id VARCHAR NOT NULL,
@@ -669,6 +674,52 @@ class Ledger:
         ).fetchone()
         return str(row[0]) if row else "unpublished"
 
+    @staticmethod
+    def _validate_min_degree(min_degree: int) -> int:
+        if isinstance(min_degree, bool) or min_degree not in (0, 1):
+            raise ValueError("min_degree must be 0 or 1")
+        return int(min_degree)
+
+    def min_degree(self, dataset_id: str) -> int:
+        try:
+            row = self.connection.execute(
+                "SELECT min_degree FROM dataset_policies WHERE dataset_id = ?",
+                [dataset_id],
+            ).fetchone()
+        except duckdb.CatalogException:
+            return 0
+        return int(row[0]) if row is not None else 0
+
+    def has_policy(self, dataset_id: str) -> bool:
+        try:
+            row = self.connection.execute(
+                "SELECT 1 FROM dataset_policies WHERE dataset_id = ?",
+                [dataset_id],
+            ).fetchone()
+        except duckdb.CatalogException:
+            return False
+        return row is not None
+
+    def set_min_degree(
+        self,
+        dataset_id: str,
+        min_degree: int,
+        updated_at: datetime | None = None,
+    ) -> None:
+        validated = self._validate_min_degree(min_degree)
+        timestamp = _as_utc_naive(updated_at or datetime.now(UTC))
+        self.connection.execute(
+            """
+            INSERT INTO dataset_policies (dataset_id, min_degree, updated_at)
+            VALUES (?, ?, ?)
+            ON CONFLICT (dataset_id)
+            DO UPDATE SET
+              min_degree = excluded.min_degree,
+              updated_at = excluded.updated_at
+            """,
+            [dataset_id, validated, timestamp],
+        )
+
     def current_shards(self, dataset_id: str) -> tuple[str, ...]:
         rows = self.connection.execute(
             """
@@ -691,15 +742,34 @@ class Ledger:
         ).fetchall()
         return tuple(str(row[0]) for row in rows)
 
-    def current_counts(self, dataset_id: str) -> GraphCounts:
-        return self._counts_for_snapshots(dataset_id, "current_snapshots")
+    def current_counts(
+        self, dataset_id: str, *, min_degree: int | None = None
+    ) -> GraphCounts:
+        return self._counts_for_snapshots(
+            dataset_id, "current_snapshots", min_degree=min_degree
+        )
 
-    def published_counts(self, dataset_id: str) -> GraphCounts:
-        return self._counts_for_snapshots(dataset_id, "published_snapshots")
+    def published_counts(
+        self, dataset_id: str, *, min_degree: int | None = None
+    ) -> GraphCounts:
+        return self._counts_for_snapshots(
+            dataset_id, "published_snapshots", min_degree=min_degree
+        )
 
-    def _counts_for_snapshots(self, dataset_id: str, snapshot_table: str) -> GraphCounts:
+    def _counts_for_snapshots(
+        self,
+        dataset_id: str,
+        snapshot_table: str,
+        *,
+        min_degree: int | None = None,
+    ) -> GraphCounts:
         if snapshot_table not in {"current_snapshots", "published_snapshots"}:
             raise ValueError(f"unsupported snapshot table: {snapshot_table}")
+        effective_min_degree = (
+            self.min_degree(dataset_id)
+            if min_degree is None
+            else self._validate_min_degree(min_degree)
+        )
         row = self.connection.execute(
             f"""
             WITH current_entity AS (
@@ -730,16 +800,21 @@ class Ledger:
               SELECT e.entity_key, coalesce(count(i.entity_key), 0) AS degree
               FROM entity_set e LEFT JOIN incident i USING (entity_key)
               GROUP BY e.entity_key
+            ),
+            eligible_entity AS (
+              SELECT entity_key, degree
+              FROM node_degree
+              WHERE degree >= ?
             )
             SELECT
-              (SELECT count(*) FROM entity_set),
+              (SELECT count(*) FROM eligible_entity),
               (SELECT count(*) FROM unique_edge),
               (SELECT count(*) FROM current_edge),
-              (SELECT count(*) FROM node_degree WHERE degree = 0),
-              (SELECT count(*) FROM node_degree WHERE degree = 1),
+              (SELECT count(*) FROM eligible_entity WHERE degree = 0),
+              (SELECT count(*) FROM eligible_entity WHERE degree = 1),
               (SELECT count(*) FROM unique_edge e
-               WHERE NOT EXISTS (SELECT 1 FROM entity_set n WHERE n.entity_key=e.first_key)
-                  OR NOT EXISTS (SELECT 1 FROM entity_set n WHERE n.entity_key=e.second_key)),
+               WHERE NOT EXISTS (SELECT 1 FROM eligible_entity n WHERE n.entity_key=e.first_key)
+                  OR NOT EXISTS (SELECT 1 FROM eligible_entity n WHERE n.entity_key=e.second_key)),
               (SELECT count(*) FROM evidence_refs r
                JOIN {snapshot_table} c USING (dataset_id, shard_id, snapshot_id)
                WHERE r.dataset_id = ?),
@@ -748,12 +823,22 @@ class Ledger:
                WHERE r.dataset_id = ? AND r.status <> 'resolved'),
               (SELECT count(*) FROM entity_vectors v
                JOIN {snapshot_table} c USING (dataset_id, shard_id, snapshot_id)
+               JOIN eligible_entity n ON n.entity_key = v.entity_key
                WHERE v.dataset_id = ?),
               (SELECT count(DISTINCT v.entity_key) FROM entity_vectors v
                JOIN {snapshot_table} c USING (dataset_id, shard_id, snapshot_id)
+               JOIN eligible_entity n ON n.entity_key = v.entity_key
                WHERE v.dataset_id = ?)
             """,
-            [dataset_id] * 6,
+            [
+                dataset_id,
+                dataset_id,
+                effective_min_degree,
+                dataset_id,
+                dataset_id,
+                dataset_id,
+                dataset_id,
+            ],
         ).fetchone()
         if row is None:
             return GraphCounts()
@@ -789,9 +874,15 @@ class Ledger:
         graph_version: str,
         *,
         batch_size: int = DEFAULT_EXPORT_BATCH_SIZE,
+        min_degree: int | None = None,
     ) -> ImportPaths:
         if batch_size < 1:
             raise ValueError("export batch_size must be positive")
+        effective_min_degree = (
+            self.min_degree(dataset_id)
+            if min_degree is None
+            else self._validate_min_degree(min_degree)
+        )
         output.mkdir(parents=True, exist_ok=True)
         entities_path = output / "entities.csv"
         relationships_path = output / "relationships.csv"
@@ -819,7 +910,11 @@ class Ledger:
                     "graph_version",
                 ]
             )
-            for row in self._entity_export_rows(dataset_id, batch_size=batch_size):
+            for row in self._entity_export_rows(
+                dataset_id,
+                batch_size=batch_size,
+                min_degree=effective_min_degree,
+            ):
                 (
                     entity_id,
                     source_id,
@@ -916,6 +1011,7 @@ class Ledger:
                 dataset_id,
                 graph_version,
                 batch_size=batch_size,
+                min_degree=effective_min_degree,
             ):
                 writer.writerow(row)
 
@@ -935,6 +1031,7 @@ class Ledger:
                 dataset_id,
                 graph_version,
                 batch_size=batch_size,
+                min_degree=effective_min_degree,
             ):
                 writer.writerow(
                     [
@@ -1026,8 +1123,14 @@ class Ledger:
         *,
         batch_size: int = DEFAULT_EXPORT_BATCH_SIZE,
         include_embedding: bool = True,
+        min_degree: int | None = None,
     ) -> Iterator[tuple[Any, ...]]:
         self._validate_incremental_keys(filter_keys)
+        effective_min_degree = (
+            self.min_degree(dataset_id)
+            if min_degree is None
+            else self._validate_min_degree(min_degree)
+        )
         entity_filter = ""
         edge_filter = ""
         if filter_keys is not None:
@@ -1058,7 +1161,10 @@ class Ledger:
             LEFT JOIN ranked_vector v
               ON v.entity_key = b.entity_key AND v.vector_rank = 1
         """ if include_embedding else ""
-        parameters = [dataset_id] * (4 if include_embedding else 3)
+        degree_where = "WHERE coalesce(d.degree, 0) >= ?" if effective_min_degree > 0 else ""
+        parameters: list[Any] = [dataset_id] * (4 if include_embedding else 3)
+        if effective_min_degree > 0:
+            parameters.append(effective_min_degree)
         yield from self._iter_query_rows(
             f"""
             WITH current_entity AS ({current_entity}),
@@ -1102,6 +1208,7 @@ class Ledger:
             LEFT JOIN degree d USING (entity_key)
             LEFT JOIN evidence e ON e.object_key = b.entity_key
             {vector_join}
+            {degree_where}
             ORDER BY b.entity_key
             """,
             parameters,
@@ -1167,16 +1274,50 @@ class Ledger:
         graph_version: str,
         *,
         batch_size: int,
+        min_degree: int | None = None,
     ) -> Iterator[tuple[Any, ...]]:
-        rows = self._iter_query_rows(
+        effective_min_degree = (
+            self.min_degree(dataset_id)
+            if min_degree is None
+            else self._validate_min_degree(min_degree)
+        )
+        connected_cte = (
             """
+            , connected_entity AS (
+              SELECT DISTINCT source_key AS entity_key
+              FROM edge_occurrences e
+              JOIN current_snapshots c USING (dataset_id, shard_id, snapshot_id)
+              WHERE e.dataset_id = ?
+              UNION
+              SELECT DISTINCT target_key AS entity_key
+              FROM edge_occurrences e
+              JOIN current_snapshots c USING (dataset_id, shard_id, snapshot_id)
+              WHERE e.dataset_id = ?
+            )
+            """
+            if effective_min_degree > 0
+            else ""
+        )
+        connected_join = (
+            "JOIN connected_entity USING (entity_key)"
+            if effective_min_degree > 0
+            else ""
+        )
+        params = (
+            [dataset_id, dataset_id, dataset_id, dataset_id]
+            if effective_min_degree > 0
+            else [dataset_id, dataset_id]
+        )
+        rows = self._iter_query_rows(
+            f"""
             WITH current_entity AS (
               SELECT DISTINCT entity_key
               FROM entity_occurrences e
               JOIN current_snapshots c
                 USING (dataset_id, shard_id, snapshot_id)
               WHERE e.dataset_id = ?
-            ),
+            )
+            {connected_cte},
             approved AS (
               SELECT dataset_id, entity_key, alias,
                      lower(trim(alias)) AS alias_key,
@@ -1192,13 +1333,14 @@ class Ledger:
                      ) AS position
               FROM approved
               JOIN current_entity USING (entity_key)
+              {connected_join}
             )
             SELECT entity_key, alias_key, source, relationship, confidence
             FROM ranked
             WHERE position = 1
             ORDER BY entity_key, alias_key
             """,
-            [dataset_id, dataset_id],
+            params,
             batch_size,
         )
         for entity_key_value, alias_key, source, relationship, confidence in rows:
@@ -1228,9 +1370,42 @@ class Ledger:
         graph_version: str,
         *,
         batch_size: int,
+        min_degree: int | None = None,
     ) -> Iterator[tuple[str, str, str]]:
-        rows = self._iter_query_rows(
+        effective_min_degree = (
+            self.min_degree(dataset_id)
+            if min_degree is None
+            else self._validate_min_degree(min_degree)
+        )
+        connected_cte = (
             """
+            , connected_entity AS (
+              SELECT DISTINCT source_key AS entity_key
+              FROM edge_occurrences e
+              JOIN current_snapshots c USING (dataset_id, shard_id, snapshot_id)
+              WHERE e.dataset_id = ?
+              UNION
+              SELECT DISTINCT target_key AS entity_key
+              FROM edge_occurrences e
+              JOIN current_snapshots c USING (dataset_id, shard_id, snapshot_id)
+              WHERE e.dataset_id = ?
+            )
+            """
+            if effective_min_degree > 0
+            else ""
+        )
+        connected_join = (
+            "JOIN connected_entity USING (entity_key)"
+            if effective_min_degree > 0
+            else ""
+        )
+        params = (
+            [dataset_id, dataset_id, dataset_id, dataset_id]
+            if effective_min_degree > 0
+            else [dataset_id, dataset_id]
+        )
+        rows = self._iter_query_rows(
+            f"""
             WITH current_entity AS (
               SELECT DISTINCT entity_key
               FROM entity_occurrences e
@@ -1238,15 +1413,17 @@ class Ledger:
                 USING (dataset_id, shard_id, snapshot_id)
               WHERE e.dataset_id = ?
             )
+            {connected_cte}
             SELECT lower(trim(a.alias)) AS alias_key,
                    min(a.alias) AS plain_alias
             FROM alias_candidates a
             JOIN current_entity USING (entity_key)
+            {connected_join}
             WHERE a.dataset_id = ? AND a.review_status = 'approved'
             GROUP BY lower(trim(a.alias))
             ORDER BY alias_key
             """,
-            [dataset_id, dataset_id],
+            params,
             batch_size,
         )
         for alias_key, plain_alias in rows:

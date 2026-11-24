@@ -153,23 +153,55 @@ def run_analysis(
     try:
         ledger = Ledger(ledger_path, read_only=True)
         try:
-            cursor = ledger.connection.execute(
-                """
-                SELECT entity_key, source_id, name, entity_type
-                FROM (
-                  SELECT entity_key,
-                         min(source_id) AS source_id,
-                         min(name) AS name,
-                         min(entity_type) AS entity_type
-                  FROM entity_occurrences e
-                  JOIN published_snapshots c USING (dataset_id, shard_id, snapshot_id)
-                  WHERE e.dataset_id = ?
-                  GROUP BY entity_key
+            min_degree = ledger.min_degree(dataset_id)
+            if min_degree > 0:
+                cursor = ledger.connection.execute(
+                    """
+                    WITH connected AS (
+                      SELECT DISTINCT source_key AS entity_key
+                      FROM edge_occurrences e
+                      JOIN published_snapshots c USING (dataset_id, shard_id, snapshot_id)
+                      WHERE e.dataset_id = ?
+                      UNION
+                      SELECT DISTINCT target_key AS entity_key
+                      FROM edge_occurrences e
+                      JOIN published_snapshots c USING (dataset_id, shard_id, snapshot_id)
+                      WHERE e.dataset_id = ?
+                    )
+                    SELECT entity_key, source_id, name, entity_type
+                    FROM (
+                      SELECT e.entity_key,
+                             min(e.source_id) AS source_id,
+                             min(e.name) AS name,
+                             min(e.entity_type) AS entity_type
+                      FROM entity_occurrences e
+                      JOIN published_snapshots c USING (dataset_id, shard_id, snapshot_id)
+                      JOIN connected USING (entity_key)
+                      WHERE e.dataset_id = ?
+                      GROUP BY e.entity_key
+                    )
+                    ORDER BY entity_key
+                    """,
+                    [dataset_id, dataset_id, dataset_id],
                 )
-                ORDER BY entity_key
-                """,
-                [dataset_id],
-            )
+            else:
+                cursor = ledger.connection.execute(
+                    """
+                    SELECT entity_key, source_id, name, entity_type
+                    FROM (
+                      SELECT entity_key,
+                             min(source_id) AS source_id,
+                             min(name) AS name,
+                             min(entity_type) AS entity_type
+                      FROM entity_occurrences e
+                      JOIN published_snapshots c USING (dataset_id, shard_id, snapshot_id)
+                      WHERE e.dataset_id = ?
+                      GROUP BY entity_key
+                    )
+                    ORDER BY entity_key
+                    """,
+                    [dataset_id],
+                )
             rows: list[dict[str, Any]] = []
             expected_index = 0
             for row in cursor.fetchall():
@@ -232,6 +264,18 @@ def run_analysis(
         community_edges,
         max_nodes=max_overview_communities,
     )
+    shard_stats = _load_shard_stats(ledger_path, dataset_id)
+    topology_payload = _build_topology_payload(
+        graph_version=graph_version,
+        analysis_version=version,
+        degrees=degrees,
+        edge_count=graph.ecount(),
+        component_sizes=component_sizes,
+        largest_component_nodes=largest_component_nodes,
+        core_numbers=core_numbers,
+        community_count=community_count,
+        shard_stats=shard_stats,
+    )
 
     write_json_atomic(
         staging / "communities.json",
@@ -241,6 +285,7 @@ def run_analysis(
             "items": communities,
         },
     )
+    write_json_atomic(staging / "topology.json", topology_payload)
     write_json_atomic(
         staging / "overview.json",
         {
@@ -249,6 +294,7 @@ def run_analysis(
             "nodes": overview_nodes,
             "edges": overview_edges,
             "communities": communities,
+            "topology": topology_payload,
         },
     )
     write_json_atomic(
@@ -349,16 +395,41 @@ def load_communities(path: Path) -> list[dict[str, Any]]:
 
 
 def _load_graph(ledger: Ledger, dataset_id: str) -> tuple[list[str], list[tuple[str, str]]]:
-    node_rows = ledger.connection.execute(
-        """
-        SELECT DISTINCT e.entity_key
-        FROM entity_occurrences e
-        JOIN published_snapshots c USING (dataset_id, shard_id, snapshot_id)
-        WHERE e.dataset_id = ?
-        ORDER BY e.entity_key
-        """,
-        [dataset_id],
-    ).fetchall()
+    min_degree = ledger.min_degree(dataset_id)
+    if min_degree > 0:
+        node_rows = ledger.connection.execute(
+            """
+            WITH connected AS (
+              SELECT DISTINCT source_key AS entity_key
+              FROM edge_occurrences e
+              JOIN published_snapshots c USING (dataset_id, shard_id, snapshot_id)
+              WHERE e.dataset_id = ?
+              UNION
+              SELECT DISTINCT target_key AS entity_key
+              FROM edge_occurrences e
+              JOIN published_snapshots c USING (dataset_id, shard_id, snapshot_id)
+              WHERE e.dataset_id = ?
+            )
+            SELECT DISTINCT e.entity_key
+            FROM entity_occurrences e
+            JOIN published_snapshots c USING (dataset_id, shard_id, snapshot_id)
+            JOIN connected USING (entity_key)
+            WHERE e.dataset_id = ?
+            ORDER BY e.entity_key
+            """,
+            [dataset_id, dataset_id, dataset_id],
+        ).fetchall()
+    else:
+        node_rows = ledger.connection.execute(
+            """
+            SELECT DISTINCT e.entity_key
+            FROM entity_occurrences e
+            JOIN published_snapshots c USING (dataset_id, shard_id, snapshot_id)
+            WHERE e.dataset_id = ?
+            ORDER BY e.entity_key
+            """,
+            [dataset_id],
+        ).fetchall()
     node_ids = [str(row[0]) for row in node_rows]
     edge_rows = ledger.connection.execute(
         """
@@ -491,3 +562,192 @@ def _analysis_version(
         f"overview={max_overview_communities}/representatives={max_representatives}"
     ).encode()
     return hashlib.sha256(payload).hexdigest()[:20]
+
+
+_DEGREE_BUCKET_SPECS: tuple[tuple[str, int, int | None], ...] = (
+    ("0", 0, 0),
+    ("1", 1, 1),
+    ("2", 2, 2),
+    ("3", 3, 3),
+    ("4–5", 4, 5),
+    ("6–10", 6, 10),
+    ("11–20", 11, 20),
+    ("21–50", 21, 50),
+    ("51–100", 51, 100),
+    ("101–500", 101, 500),
+    ("501+", 501, None),
+)
+
+
+def _percentile_from_sorted(sorted_values: list[int], ratio: float) -> int:
+    if not sorted_values:
+        return 0
+    index = min(len(sorted_values) - 1, max(0, math.ceil(len(sorted_values) * ratio) - 1))
+    return int(sorted_values[index])
+
+
+def _load_shard_stats(ledger_path: Path, dataset_id: str) -> list[dict[str, Any]]:
+    with Ledger(ledger_path, read_only=True) as ledger:
+        min_degree = ledger.min_degree(dataset_id)
+        if min_degree > 0:
+            node_rows = ledger.connection.execute(
+                """
+                WITH connected AS (
+                  SELECT DISTINCT source_key AS entity_key
+                  FROM edge_occurrences e
+                  JOIN published_snapshots c USING (dataset_id, shard_id, snapshot_id)
+                  WHERE e.dataset_id = ?
+                  UNION
+                  SELECT DISTINCT target_key AS entity_key
+                  FROM edge_occurrences e
+                  JOIN published_snapshots c USING (dataset_id, shard_id, snapshot_id)
+                  WHERE e.dataset_id = ?
+                )
+                SELECT e.shard_id, count(DISTINCT e.entity_key)
+                FROM entity_occurrences e
+                JOIN published_snapshots c USING (dataset_id, shard_id, snapshot_id)
+                JOIN connected USING (entity_key)
+                WHERE e.dataset_id = ?
+                GROUP BY e.shard_id
+                ORDER BY e.shard_id
+                """,
+                [dataset_id, dataset_id, dataset_id],
+            ).fetchall()
+        else:
+            node_rows = ledger.connection.execute(
+                """
+                SELECT e.shard_id, count(DISTINCT e.entity_key)
+                FROM entity_occurrences e
+                JOIN published_snapshots c USING (dataset_id, shard_id, snapshot_id)
+                WHERE e.dataset_id = ?
+                GROUP BY e.shard_id
+                ORDER BY e.shard_id
+                """,
+                [dataset_id],
+            ).fetchall()
+        edge_rows = ledger.connection.execute(
+            """
+            SELECT e.shard_id, count(DISTINCT e.edge_key)
+            FROM edge_occurrences e
+            JOIN published_snapshots c USING (dataset_id, shard_id, snapshot_id)
+            WHERE e.dataset_id = ?
+            GROUP BY e.shard_id
+            ORDER BY e.shard_id
+            """,
+            [dataset_id],
+        ).fetchall()
+        published_shards = ledger.published_shards(dataset_id)
+
+    nodes_by_shard = {str(shard): int(count) for shard, count in node_rows}
+    edges_by_shard = {str(shard): int(count) for shard, count in edge_rows}
+    all_shards = sorted(set(published_shards) | set(nodes_by_shard) | set(edges_by_shard))
+    return [
+        {
+            "shard_id": shard_id,
+            "nodes": nodes_by_shard.get(shard_id, 0),
+            "edges": edges_by_shard.get(shard_id, 0),
+        }
+        for shard_id in all_shards
+    ]
+
+
+def _build_topology_payload(
+    *,
+    graph_version: str,
+    analysis_version: str,
+    degrees: list[int],
+    edge_count: int,
+    component_sizes: list[int],
+    largest_component_nodes: int,
+    core_numbers: list[int],
+    community_count: int,
+    shard_stats: list[dict[str, Any]],
+) -> dict[str, Any]:
+    node_count = len(degrees)
+    sorted_degrees = sorted(degrees)
+    degree_counts = Counter(degrees)
+    isolated_nodes = int(degree_counts.get(0, 0))
+    degree_one_nodes = int(degree_counts.get(1, 0))
+    avg_degree = round((2.0 * edge_count) / node_count, 4) if node_count > 0 else 0.0
+    if node_count == 0:
+        median_degree = 0.0
+    elif node_count % 2 == 1:
+        median_degree = float(sorted_degrees[node_count // 2])
+    else:
+        median_degree = (
+            sorted_degrees[node_count // 2 - 1] + sorted_degrees[node_count // 2]
+        ) / 2.0
+    p90_degree = _percentile_from_sorted(sorted_degrees, 0.90)
+    p95_degree = _percentile_from_sorted(sorted_degrees, 0.95)
+    max_degree = int(sorted_degrees[-1]) if sorted_degrees else 0
+    density = (
+        (2.0 * edge_count) / (node_count * (node_count - 1))
+        if node_count > 1
+        else 0.0
+    )
+    largest_ratio = round(largest_component_nodes / node_count, 6) if node_count > 0 else 0.0
+
+    buckets: list[dict[str, Any]] = []
+    for label, low, high in _DEGREE_BUCKET_SPECS:
+        count = sum(
+            c
+            for deg, c in degree_counts.items()
+            if deg >= low and (high is None or deg <= high)
+        )
+        if low == 0 and count == 0:
+            continue
+        buckets.append(
+            {
+                "label": label,
+                "min_degree": low,
+                "max_degree": high,
+                "node_count": int(count),
+                "ratio": round(count / node_count, 6) if node_count > 0 else 0.0,
+            }
+        )
+
+    log_points: list[dict[str, int]] = []
+    for deg in range(1, 51):
+        count = int(degree_counts.get(deg, 0))
+        if count > 0:
+            log_points.append({"degree": deg, "node_count": count})
+    tail_bins: dict[int, tuple[int, int]] = {}
+    for deg, count in degree_counts.items():
+        if deg <= 50:
+            continue
+        bucket_idx = int(math.floor(math.log10(deg) * 12))
+        prev_sum, prev_count = tail_bins.get(bucket_idx, (0, 0))
+        tail_bins[bucket_idx] = (prev_sum + deg * count, prev_count + count)
+    for bucket_idx in sorted(tail_bins):
+        weighted_sum, total_count = tail_bins[bucket_idx]
+        if total_count > 0:
+            log_points.append(
+                {
+                    "degree": max(51, round(weighted_sum / total_count)),
+                    "node_count": int(total_count),
+                }
+            )
+
+    return {
+        "graph_version": graph_version,
+        "analysis_version": analysis_version,
+        "nodes": node_count,
+        "edges": int(edge_count),
+        "isolated_nodes": isolated_nodes,
+        "degree_one_nodes": degree_one_nodes,
+        "avg_degree": avg_degree,
+        "median_degree": round(median_degree, 2),
+        "p90_degree": p90_degree,
+        "p95_degree": p95_degree,
+        "max_degree": max_degree,
+        "density": density,
+        "component_count": len(component_sizes),
+        "largest_component_nodes": int(largest_component_nodes),
+        "largest_component_ratio": largest_ratio,
+        "max_core_number": max(core_numbers, default=0),
+        "community_count": int(community_count),
+        "shard_count": len(shard_stats),
+        "degree_buckets": buckets,
+        "degree_log_points": log_points,
+        "shard_stats": shard_stats,
+    }

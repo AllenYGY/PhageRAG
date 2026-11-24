@@ -196,6 +196,50 @@ def test_explicit_analysis_version_cannot_overwrite_completed_result(
     assert report_path.read_bytes() == original_report
 
 
+def test_analysis_writes_topology_and_degree_distribution(tmp_path: Path) -> None:
+    import json
+
+    source = tmp_path / "source"
+    write_store(
+        source,
+        "00",
+        nodes=[
+            {"source_id": "H", "chunk": "chunk-a", "document": "doc-a", "file": "a.md"},
+            {"source_id": "N1", "chunk": "chunk-a", "document": "doc-a", "file": "a.md"},
+            {"source_id": "N2", "chunk": "chunk-a", "document": "doc-a", "file": "a.md"},
+            {"source_id": "N3", "chunk": "chunk-a", "document": "doc-a", "file": "a.md"},
+        ],
+        edges=[
+            ("H", "N1", "r"),
+            ("H", "N2", "r"),
+            ("H", "N3", "r"),
+        ],
+        chunks={"chunk-a": {"full_doc_id": "doc-a", "file_path": "a.md", "content": "star"}},
+        entity_chunks={"H": ["chunk-a"], "N1": ["chunk-a"], "N2": ["chunk-a"], "N3": ["chunk-a"]},
+    )
+    manifest = create_snapshot(source, tmp_path / "lake", "dataset", ("00",))
+    output = tmp_path / "output"
+    ledger_path = output / "ledger.duckdb"
+    build_snapshot(manifest, output, ledger_path, min_degree=1)
+    _publish_ledger(ledger_path)
+    analytics = tmp_path / "analytics"
+    report = run_analysis(ledger_path, analytics, "dataset", analysis_version="topo-v1")
+
+    topology_path = analytics / report.analysis_version / "topology.json"
+    overview_path = analytics / report.analysis_version / "overview.json"
+    topology = json.loads(topology_path.read_text(encoding="utf-8"))
+    overview = json.loads(overview_path.read_text(encoding="utf-8"))
+    assert overview["topology"] == topology
+    assert topology["nodes"] == 4
+    assert topology["edges"] == 3
+    assert topology["isolated_nodes"] == 0
+    assert topology["degree_one_nodes"] == 3
+    assert topology["max_degree"] == 3
+    assert topology["avg_degree"] == 1.5
+    assert sum(bucket["node_count"] for bucket in topology["degree_buckets"]) == 4
+    assert topology["shard_stats"] == [{"shard_id": "00", "nodes": 4, "edges": 3}]
+
+
 def _publish_ledger(path: Path) -> None:
     ledger = Ledger(path)
     try:

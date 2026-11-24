@@ -54,4 +54,8 @@ class Settings(BaseSettings):
         pattern=r"^[A-Za-z][A-Za-z0-9_]*$",
     )
     embedding_search_top_k: int = Field(default=100, ge=1, le=500)
+    rag_gateway_url: str = ""
+    rag_gateway_api_key: SecretStr = SecretStr("")
+    rag_gateway_timeout_seconds: float = Field(default=120.0, gt=0.0, le=600.0)
+    rag_gateway_health_timeout_seconds: float = Field(default=10.0, gt=0.0, le=60.0)
 

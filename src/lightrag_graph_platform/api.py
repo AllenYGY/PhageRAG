@@ -57,12 +57,17 @@ from lightrag_graph_platform.models import (
     QualityReviewRequest,
     QualitySummary,
     QuerySubgraphResponse,
+    RagGatewayHealth,
+    RagQueryRequest,
+    RagQueryResponse,
     ReadinessResponse,
     ReadUnavailableResponse,
     SearchPage,
+    TopologyOverview,
 )
 from lightrag_graph_platform.observability import FixedWindowRateLimiter, MetricsRegistry
 from lightrag_graph_platform.query_subgraph import QuerySubgraphError, build_query_subgraph
+from lightrag_graph_platform.rag_gateway import RagGatewayClient, RagGatewayUnavailable
 
 ANALYSIS_VERSION_PATTERN = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
 _LOGGER = logging.getLogger(__name__)
@@ -77,10 +82,12 @@ class EvidenceVersionMismatch(Exception):
 def create_app(
     settings: Settings | None = None,
     graph_store: GraphStore | None = None,
+    rag_gateway: RagGatewayClient | None = None,
 ) -> FastAPI:
     runtime = settings or Settings()
     owned_store = graph_store is None
     store = graph_store or GraphStore(runtime)
+    gateway = rag_gateway or RagGatewayClient(runtime)
     hierarchy = (
         HierarchyBrowser(runtime.hierarchy_bundle, runtime.dataset_id, runtime.local_edge_limit)
         if runtime.hierarchy_bundle is not None
@@ -251,9 +258,10 @@ def create_app(
                     time.perf_counter() - started,
                 )
                 return response
-        if request.method == "GET" and (
-            path == "/metrics" or path.startswith("/api/")
-        ):
+        if (
+            request.method == "GET"
+            and (path == "/metrics" or path.startswith("/api/"))
+        ) or (request.method == "POST" and path == "/api/rag/query"):
             try:
                 _require_read_access(
                     runtime,
@@ -272,8 +280,13 @@ def create_app(
                     time.perf_counter() - started,
                 )
                 return response
+        request_deadline = (
+            max(runtime.request_timeout_seconds, runtime.rag_gateway_timeout_seconds + 5.0)
+            if path == "/api/rag/query"
+            else runtime.request_timeout_seconds
+        )
         try:
-            async with asyncio.timeout(runtime.request_timeout_seconds):
+            async with asyncio.timeout(request_deadline):
                 response = cast(Response, await call_next(request))
         except TimeoutError:
             response = JSONResponse(
@@ -287,7 +300,7 @@ def create_app(
             response.status_code,
             time.perf_counter() - started,
         )
-        response.headers["X-Request-Deadline"] = str(runtime.request_timeout_seconds)
+        response.headers["X-Request-Deadline"] = str(request_deadline)
         return response
 
     @app.get("/live", response_model=LiveResponse)
@@ -540,6 +553,33 @@ def create_app(
                 status_code=503,
                 detail="community report bundle failed validation",
             ) from error
+
+    @app.get("/api/rag/health", response_model=RagGatewayHealth)
+    async def rag_health() -> RagGatewayHealth:
+        return await gateway.health()
+
+    @app.post("/api/rag/query", response_model=RagQueryResponse)
+    async def rag_query(payload: RagQueryRequest) -> RagQueryResponse:
+        try:
+            result = await gateway.query(payload)
+        except RagGatewayUnavailable as error:
+            raise HTTPException(status_code=error.status_code, detail=error.detail) from error
+        if payload.include_subgraph_links:
+            try:
+                alias_blocked = cast(
+                    AliasProjectionState, app.state.alias_projection
+                ).blocked()
+                search_page = await store.search(
+                    payload.query[:300],
+                    limit=6,
+                    include_alias=not alias_blocked,
+                )
+                linked = [item for item in search_page.items if item.degree > 0]
+                result = result.model_copy(update={"related_entities": linked})
+            except Exception:
+                # Best-effort KG entity linking must never fail a successful RAG answer.
+                _LOGGER.debug("failed to link KG entities for rag query", exc_info=True)
+        return result
 
     @app.get("/api/entities/search", response_model=SearchPage)
     async def search_entities(
@@ -847,7 +887,34 @@ def create_app(
         if not path.is_file():
             raise HTTPException(status_code=404, detail="analysis overview is unavailable")
         payload = await to_thread.run_sync(read_json, path)
+        if isinstance(payload, dict) and payload.get("topology") is None:
+            topology_path = runtime.analytics_root / version / "topology.json"
+            if topology_path.is_file():
+                topo = await to_thread.run_sync(read_json, topology_path)
+                payload = {**payload, "topology": topo}
         return OverviewResponse.model_validate(payload)
+
+    @app.get("/api/graph/topology", response_model=TopologyOverview)
+    async def topology(
+        analysis_version: str | None = Query(default=None),
+    ) -> TopologyOverview:
+        version = analysis_version or await to_thread.run_sync(
+            _current_analysis_version, runtime.analytics_root
+        )
+        if not version:
+            raise HTTPException(status_code=404, detail="graph topology is unavailable")
+        if not ANALYSIS_VERSION_PATTERN.fullmatch(version):
+            raise HTTPException(status_code=400, detail="invalid analysis version")
+        topology_path = runtime.analytics_root / version / "topology.json"
+        if topology_path.is_file():
+            topo_payload = await to_thread.run_sync(read_json, topology_path)
+            return TopologyOverview.model_validate(topo_payload)
+        overview_path = runtime.analytics_root / version / "overview.json"
+        if overview_path.is_file():
+            payload = await to_thread.run_sync(read_json, overview_path)
+            if isinstance(payload, dict) and isinstance(payload.get("topology"), dict):
+                return TopologyOverview.model_validate(payload["topology"])
+        raise HTTPException(status_code=404, detail="graph topology is unavailable")
 
     @app.get("/api/quality/summary", response_model=QualitySummary)
     async def quality() -> QualitySummary:
