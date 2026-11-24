@@ -105,6 +105,12 @@ class RagGatewayClient:
         )
 
     async def query(self, request: RagQueryRequest) -> RagQueryResponse:
+        response, _ = await self.query_with_entities(request)
+        return response
+
+    async def query_with_entities(
+        self, request: RagQueryRequest
+    ) -> tuple[RagQueryResponse, list[str]]:
         if not self.configured:
             raise RagGatewayUnavailable(
                 "8-shard RAG gateway is not configured (set LGP_RAG_GATEWAY_URL)",
@@ -154,22 +160,28 @@ class RagGatewayClient:
         metadata = payload.get("metadata") if isinstance(payload, dict) else {}
         if not isinstance(metadata, dict):
             metadata = {}
-        shards = _parse_shards(metadata.get("shards"))
+        shards = _parse_shards(
+            metadata.get("shards") or metadata.get("shard_results")
+        )
         shards_total = int(metadata.get("shards_total", len(shards)))
         shards_ok = int(metadata.get("shards_ok", sum(1 for s in shards if s.ok)))
         references = _parse_references(payload.get("references"))
+        entity_names = _parse_entity_names(payload.get("entities"))
         answer = str(payload.get("response") or "")
         partial = shards_total > 0 and shards_ok < shards_total
-        return RagQueryResponse(
-            query=request.query,
-            mode=request.mode,
-            answer=answer,
-            references=references,
-            shards_total=shards_total,
-            shards_ok=shards_ok,
-            partial=partial,
-            elapsed_seconds=elapsed,
-            shards=shards,
+        return (
+            RagQueryResponse(
+                query=request.query,
+                mode=request.mode,
+                answer=answer,
+                references=references,
+                shards_total=shards_total,
+                shards_ok=shards_ok,
+                partial=partial,
+                elapsed_seconds=elapsed,
+                shards=shards,
+            ),
+            entity_names,
         )
 
 
@@ -217,6 +229,33 @@ def _parse_references(raw: Any) -> list[RagReference]:
             )
         )
     return result
+
+
+def _parse_entity_names(raw: Any) -> list[str]:
+    if not isinstance(raw, list):
+        return []
+    names: list[str] = []
+    seen: set[str] = set()
+    for item in raw:
+        if isinstance(item, str):
+            candidate = item.strip()
+        elif isinstance(item, dict):
+            candidate = str(
+                item.get("entity_name")
+                or item.get("name")
+                or item.get("source_id")
+                or ""
+            ).strip()
+        else:
+            continue
+        if not candidate:
+            continue
+        key = candidate.casefold()
+        if key in seen:
+            continue
+        seen.add(key)
+        names.append(candidate)
+    return names
 
 
 def _extract_error_detail(response: httpx.Response) -> str:

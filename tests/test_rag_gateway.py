@@ -13,6 +13,10 @@ from lightrag_graph_platform.rag_gateway import RagGatewayClient
 
 
 class _LinkingStore:
+    def __init__(self) -> None:
+        self.search_calls: list[str] = []
+        self.lookup_calls: list[list[str]] = []
+
     async def initialize(self) -> list[str]:
         return []
 
@@ -23,38 +27,51 @@ class _LinkingStore:
         limit: int,
         include_alias: bool = True,
     ) -> SearchPage:
-        _ = (limit, include_alias)
-        return SearchPage(
-            items=[
-                SearchResult(
-                    id="ent-1",
-                    source_id="CRISPR",
-                    name="CRISPR",
-                    entity_type="gene",
-                    description="Clustered regularly interspaced short palindromic repeats",
-                    degree=42,
-                    source_shards=["00", "07"],
-                    evidence_count=12,
-                    score=1.0,
-                    match_reason="exact_name",
-                ),
-                SearchResult(
-                    id="ent-iso",
-                    source_id="ISO",
-                    name="ISO",
-                    entity_type="concept",
-                    description="isolated",
-                    degree=0,
-                    source_shards=["01"],
-                    evidence_count=1,
-                    score=0.2,
-                    match_reason="fulltext",
-                ),
-            ],
-            total=2,
-            graph_version="v1",
-            query=query,
+        self.search_calls.append(query)
+        raise AssertionError(
+            "POST /api/rag/query must map LightRAG-returned entities via "
+            "entities_by_names() instead of re-searching the natural-language query"
         )
+
+    async def entities_by_names(
+        self,
+        names: list[str],
+        *,
+        limit: int = 12,
+    ) -> list[SearchResult]:
+        _ = limit
+        self.lookup_calls.append(list(names))
+        catalog = {
+            "crispr": SearchResult(
+                id="ent-1",
+                source_id="CRISPR",
+                name="CRISPR",
+                entity_type="gene",
+                description="Clustered regularly interspaced short palindromic repeats",
+                degree=42,
+                source_shards=["00", "07"],
+                evidence_count=12,
+                score=1.0,
+                match_reason="exact_name",
+            ),
+            "lamb": SearchResult(
+                id="ent-2",
+                source_id="LamB",
+                name="LamB",
+                entity_type="protein",
+                description="Maltoporin phage receptor",
+                degree=18,
+                source_shards=["02"],
+                evidence_count=5,
+                score=0.5,
+                match_reason="exact_name",
+            ),
+        }
+        return [
+            catalog[name.casefold()]
+            for name in names
+            if name.casefold() in catalog
+        ]
 
 
 def test_rag_gateway_unconfigured_returns_503_on_query_and_unconfigured_health() -> None:
@@ -101,10 +118,15 @@ def test_rag_gateway_proxies_8_shards_links_entities_and_flags_partial() -> None
                         {"reference_id": "1", "file_path": "paper_a.md", "shard": "00"},
                         {"reference_id": "2", "file_path": "paper_b.md", "shard": "07"},
                     ],
+                    "entities": [
+                        {"entity_name": "CRISPR", "entity_type": "gene", "shards": ["00", "07"]},
+                        {"entity_name": "LamB", "entity_type": "protein", "shards": ["02"]},
+                        {"entity_name": "UnmappedTerm", "entity_type": "concept", "shards": ["00"]},
+                    ],
                     "metadata": {
                         "shards_total": 8,
                         "shards_ok": 7,
-                        "shards": [
+                        "shard_results": [
                             {
                                 "shard": f"{i:02d}",
                                 "ok": i != 3,
@@ -124,9 +146,10 @@ def test_rag_gateway_proxies_8_shards_links_entities_and_flags_partial() -> None
         read_token=SecretStr("read-secret"),
     )
     gateway = RagGatewayClient(settings, transport=httpx.MockTransport(handler))
+    store = _LinkingStore()
     app = create_app(
         settings,
-        graph_store=cast(Any, _LinkingStore()),
+        graph_store=cast(Any, store),
         rag_gateway=gateway,
     )
     with TestClient(app) as client:
@@ -143,7 +166,11 @@ def test_rag_gateway_proxies_8_shards_links_entities_and_flags_partial() -> None
         result = client.post(
             "/api/rag/query",
             headers=auth_headers,
-            json={"query": "CRISPR phage immunity", "mode": "mix", "top_k": 3},
+            json={
+                "query": "What mediates phage resistance in bacteria?",
+                "mode": "mix",
+                "top_k": 3,
+            },
         )
         assert result.status_code == 200
         body = result.json()
@@ -152,6 +179,9 @@ def test_rag_gateway_proxies_8_shards_links_entities_and_flags_partial() -> None
         assert body["shards_total"] == 8
         assert body["shards_ok"] == 7
         assert body["partial"] is True
+        assert len(body["shards"]) == 8
         assert len(body["references"]) == 2
-        # Only non-isolated linked KG entities are returned.
-        assert [entity["name"] for entity in body["related_entities"]] == ["CRISPR"]
+        # Linked KG entities come from LightRAG /query/data via exact lookup, never sentence search.
+        assert store.search_calls == []
+        assert store.lookup_calls == [["CRISPR", "LamB", "UnmappedTerm"]]
+        assert [entity["name"] for entity in body["related_entities"]] == ["CRISPR", "LamB"]

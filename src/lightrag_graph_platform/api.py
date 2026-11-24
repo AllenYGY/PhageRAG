@@ -561,20 +561,15 @@ def create_app(
     @app.post("/api/rag/query", response_model=RagQueryResponse)
     async def rag_query(payload: RagQueryRequest) -> RagQueryResponse:
         try:
-            result = await gateway.query(payload)
+            result, retrieved_entities = await gateway.query_with_entities(payload)
         except RagGatewayUnavailable as error:
             raise HTTPException(status_code=error.status_code, detail=error.detail) from error
-        if payload.include_subgraph_links:
+        if payload.include_subgraph_links and retrieved_entities:
             try:
-                alias_blocked = cast(
-                    AliasProjectionState, app.state.alias_projection
-                ).blocked()
-                search_page = await store.search(
-                    payload.query[:300],
-                    limit=6,
-                    include_alias=not alias_blocked,
+                linked = await store.entities_by_names(
+                    retrieved_entities,
+                    limit=12,
                 )
-                linked = [item for item in search_page.items if item.degree > 0]
                 result = result.model_copy(update={"related_entities": linked})
             except Exception:
                 # Best-effort KG entity linking must never fail a successful RAG answer.

@@ -630,6 +630,101 @@ class GraphStore:
             return None
         return _entity_dict(cast(dict[str, Any], rows[0]["entity"]))
 
+    async def entities_by_names(
+        self,
+        names: Sequence[str],
+        *,
+        limit: int = 12,
+    ) -> list[SearchResult]:
+        """Resolve exact entity names returned by LightRAG /query/data via indexed keys."""
+        if not names or limit <= 0:
+            return []
+        await self._ensure_readable()
+        ordered_keys: list[str] = []
+        rank_by_key: dict[str, int] = {}
+        for raw_name in names:
+            cleaned = str(raw_name).strip()
+            if not cleaned:
+                continue
+            key = _normalize_lookup(cleaned)
+            if key and key not in rank_by_key:
+                rank_by_key[key] = len(ordered_keys)
+                ordered_keys.append(key)
+        if not ordered_keys:
+            return []
+
+        source_rows = await self._rows(
+            f"""
+            UNWIND $keys AS key
+            MATCH (e:Entity {{dataset_id:$dataset, normalized_source_id: key}})
+            WHERE coalesce(e.degree, 0) > 0
+            RETURN key, {_ENTITY_SEARCH_PROJECTION} AS entity
+            """,
+            {"keys": ordered_keys},
+        )
+        matched_keys: set[str] = set()
+        candidates: dict[str, tuple[int, dict[str, Any]]] = {}
+        for row in source_rows:
+            key = str(row["key"])
+            matched_keys.add(key)
+            entity = _entity_dict(cast(dict[str, Any], row["entity"]))
+            entity_id = str(entity["id"])
+            rank = rank_by_key.get(key, len(ordered_keys))
+            prev = candidates.get(entity_id)
+            if prev is None or rank < prev[0]:
+                candidates[entity_id] = (rank, entity)
+
+        missing_keys = [key for key in ordered_keys if key not in matched_keys]
+        if missing_keys:
+            name_rows = await self._rows(
+                f"""
+                UNWIND $keys AS key
+                MATCH (e:Entity {{dataset_id:$dataset, normalized_name: key}})
+                WHERE coalesce(e.degree, 0) > 0
+                RETURN key, {_ENTITY_SEARCH_PROJECTION} AS entity
+                """,
+                {"keys": missing_keys},
+            )
+            for row in name_rows:
+                key = str(row["key"])
+                entity = _entity_dict(cast(dict[str, Any], row["entity"]))
+                entity_id = str(entity["id"])
+                rank = rank_by_key.get(key, len(ordered_keys))
+                prev = candidates.get(entity_id)
+                if prev is None or rank < prev[0]:
+                    candidates[entity_id] = (rank, entity)
+
+        ranked = sorted(
+            candidates.values(),
+            key=lambda pair: (
+                pair[0],
+                -int(pair[1].get("degree") or 0),
+                str(pair[1]["id"]),
+            ),
+        )
+        results: list[SearchResult] = []
+        for rank, entity in ranked[:limit]:
+            results.append(
+                SearchResult(
+                    id=str(entity["id"]),
+                    source_id=str(entity["source_id"]),
+                    name=str(entity.get("name") or entity["source_id"]),
+                    entity_type=str(entity.get("entity_type") or ""),
+                    description=str(entity.get("description") or ""),
+                    degree=int(entity.get("degree") or 0),
+                    component_id=_optional_int(entity.get("component_id")),
+                    community_id=_optional_int(entity.get("community_id")),
+                    source_shards=cast(
+                        list[str],
+                        entity.get("source_shards") or [],
+                    ),
+                    evidence_count=int(entity.get("evidence_count") or 0),
+                    score=round(1.0 / (rank + 1), 4),
+                    match_reason="exact_name",
+                )
+            )
+        return results
+
     async def entity_summary(self, identifier: str) -> EntitySummary | None:
         entity = await self.entity(identifier)
         if entity is None:

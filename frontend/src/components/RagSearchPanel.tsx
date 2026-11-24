@@ -136,15 +136,6 @@ export function RagSearchPanel({ initialQuery = "", onExploreSubgraph }: Props) 
               onChange={(e) => setTopK(Math.max(1, Math.min(20, Number(e.target.value) || 5)))}
             />
           </label>
-          {query.trim().length >= 2 && (
-            <button
-              type="button"
-              className="rag-link-btn"
-              onClick={() => onExploreSubgraph(query.trim())}
-            >
-              {t("直接在知识图谱中探索子图 →", "Explore in KG subgraph →")}
-            </button>
-          )}
         </div>
       </form>
 
@@ -183,20 +174,35 @@ export function RagSearchPanel({ initialQuery = "", onExploreSubgraph }: Props) 
               </div>
             </div>
             <div className="rag-answer-body">{result.answer}</div>
-            <div className="rag-link-actions">
-              <button
-                type="button"
-                className="rag-link-btn"
-                onClick={() => onExploreSubgraph(result.query)}
-              >
-                {t("用当前问题联动展开知识图谱子图", "Open linked KG subgraph for this query")}
-              </button>
-            </div>
+            {result.related_entities.length > 0 && (
+              <div className="rag-link-actions">
+                <button
+                  type="button"
+                  className="rag-link-btn"
+                  onClick={() =>
+                    onExploreSubgraph(
+                      result.related_entities[0].name ||
+                        result.related_entities[0].source_id
+                    )
+                  }
+                >
+                  {t(
+                    `在知识图谱中探索核心命中实体：${result.related_entities[0].name || result.related_entities[0].source_id} →`,
+                    `Explore top LightRAG entity in KG: ${result.related_entities[0].name || result.related_entities[0].source_id} →`
+                  )}
+                </button>
+              </div>
+            )}
           </article>
 
           {result.related_entities.length > 0 && (
             <section className="rag-entities-card">
-              <h3>{t("关联知识图谱实体（点击跳转子图探索）", "Linked KG entities (click to explore subgraph)")}</h3>
+              <h3>
+                {t(
+                  `LightRAG 检索命中的图谱实体 (${result.related_entities.length}，点击展开子图)`,
+                  `LightRAG-retrieved KG entities (${result.related_entities.length}, click to explore subgraph)`
+                )}
+              </h3>
               <div className="rag-entity-chips">
                 {result.related_entities.map((entity) => (
                   <button
