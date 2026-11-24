@@ -58,6 +58,10 @@ INDEXES = (
     FOR (e:Entity) ON (e.degree)
     """,
     """
+    CREATE INDEX entity_core_number IF NOT EXISTS
+    FOR (e:Entity) ON (e.dataset_id, e.core_number, e.degree)
+    """,
+    """
     CREATE INDEX entity_audit_review_status IF NOT EXISTS
     FOR (e:Entity) ON (e.audit_review_status)
     """,

@@ -35,8 +35,8 @@ class Settings(BaseSettings):
     healthcheck_readiness_enabled: bool = False
     healthcheck_readiness_path: str = "/ready"
     healthcheck_timeout_seconds: float = Field(default=3.0, gt=0.0, le=30.0)
-    query_timeout_seconds: float = 12.0
-    request_timeout_seconds: float = 20.0
+    query_timeout_seconds: float = 30.0
+    request_timeout_seconds: float = 45.0
     rate_limit_per_minute: int = 240
     search_limit: int = 20
     neighbor_limit: int = 30

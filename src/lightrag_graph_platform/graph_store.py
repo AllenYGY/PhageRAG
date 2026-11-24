@@ -1477,7 +1477,7 @@ class GraphStore:
         node_rows = await self._rows(
             """
             MATCH (e:Entity {dataset_id:$dataset})
-            WHERE coalesce(e.core_number, 0) >= $minimum_core
+            WHERE e.core_number >= $minimum_core
             RETURN properties(e) AS entity
             ORDER BY e.core_number DESC, e.degree DESC, e.id
             LIMIT $limit
@@ -1492,13 +1492,11 @@ class GraphStore:
         if ids:
             edge_rows = await self._rows(
                 """
-                MATCH (a:Entity {dataset_id:$dataset})
-                      -[r:RELATED_TO]-
-                      (b:Entity {dataset_id:$dataset})
-                WHERE a.id IN $ids AND b.id IN $ids AND a.id < b.id
+                UNWIND $ids AS src_id
+                MATCH (a:Entity {id: src_id})-[r:RELATED_TO]-(b:Entity)
+                WHERE b.dataset_id = $dataset AND b.id IN $ids AND a.id < b.id
                 RETURN r.edge_key AS edge_key, startNode(r).id AS start,
                        endNode(r).id AS end, properties(r) AS relationship
-                ORDER BY a.core_number DESC, a.degree DESC, a.id, b.id
                 LIMIT $limit
                 """,
                 {"ids": ids, "limit": edge_limit},

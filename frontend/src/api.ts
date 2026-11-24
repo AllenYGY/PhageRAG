@@ -316,7 +316,7 @@ export const api = {
   },
   core: (minCore = 2) =>
     request<GraphSubset>(
-      `/api/graph/core?min_core=${minCore}&node_limit=500&edge_limit=1500`
+      `/api/graph/core?min_core=${minCore}&node_limit=150&edge_limit=400`
     ),
   isolated: (offset = 0, limit = 100, text = "") =>
     request<EntityPage>(

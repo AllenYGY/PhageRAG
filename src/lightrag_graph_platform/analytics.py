@@ -513,10 +513,11 @@ def _overview_graph(
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     selected = communities[:max_nodes]
     width = max(len(selected), 1)
+    golden_angle = math.pi * (3.0 - math.sqrt(5.0))
     nodes = []
     for index, community in enumerate(selected):
-        angle = 2 * math.pi * index / width
-        radius = 0.25 + 0.7 * math.sqrt(community["nodes"] / max(1, selected[0]["nodes"]))
+        angle = index * golden_angle
+        radius = 0.45 + 3.4 * math.sqrt((index + 0.5) / width)
         nodes.append(
             {
                 "id": f"community-{community['id']}",
