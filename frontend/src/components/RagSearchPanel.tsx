@@ -3,6 +3,7 @@ import { FormEvent, useEffect, useState } from "react";
 import { api } from "../api";
 import { useLocale } from "../locale";
 import type {
+  DocumentLookupTarget,
   RagGatewayHealth,
   RagQueryMode,
   RagQueryResponse
@@ -12,11 +13,12 @@ import "./rag-search.css";
 interface Props {
   initialQuery?: string;
   onExploreSubgraph: (query: string) => void;
+  onOpenDocument?: (target: DocumentLookupTarget) => void;
 }
 
 const MODES: RagQueryMode[] = ["mix", "hybrid", "local", "global", "naive"];
 
-export function RagSearchPanel({ initialQuery = "", onExploreSubgraph }: Props) {
+export function RagSearchPanel({ initialQuery = "", onExploreSubgraph, onOpenDocument }: Props) {
   const { t, formatNumber } = useLocale();
   const [health, setHealth] = useState<RagGatewayHealth | null>(null);
   const [healthLoading, setHealthLoading] = useState(false);
@@ -228,7 +230,22 @@ export function RagSearchPanel({ initialQuery = "", onExploreSubgraph }: Props) 
                 {result.references.map((ref, idx) => (
                   <li key={`${ref.reference_id}-${ref.file_path}-${idx}`}>
                     {ref.shard && <span className="rag-ref-shard">shard {ref.shard}</span>}
-                    <span>{ref.file_path || ref.reference_id}</span>
+                    {onOpenDocument && ref.file_path ? (
+                      <button
+                        type="button"
+                        className="rag-ref-btn"
+                        onClick={() =>
+                          onOpenDocument({
+                            filePath: ref.file_path,
+                            shardId: ref.shard
+                          })
+                        }
+                      >
+                        {ref.file_path}
+                      </button>
+                    ) : (
+                      <span>{ref.file_path || ref.reference_id}</span>
+                    )}
                   </li>
                 ))}
               </ol>

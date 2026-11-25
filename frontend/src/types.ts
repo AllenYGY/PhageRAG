@@ -493,6 +493,31 @@ export interface MetricsTextResponse {
   text: string;
 }
 
+export interface DocumentChunk {
+  chunk_id: string;
+  content: string;
+  tokens?: number | null;
+}
+
+export interface DocumentDetail {
+  document_id: string;
+  file_path: string;
+  shard_id: string;
+  title: string;
+  chunk_count: number;
+  content_markdown: string;
+  chunks: DocumentChunk[];
+  graph_version: string;
+  has_assets_dir: boolean;
+}
+
+export interface DocumentLookupTarget {
+  documentId?: string;
+  filePath?: string;
+  shardId?: string | null;
+  highlightChunkId?: string;
+}
+
 export interface MetricsSummary {
   available: boolean;
   checked_at: string;

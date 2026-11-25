@@ -2,6 +2,8 @@ import type {
   CommunityReportPage,
   ComponentCursorPage,
   ComponentPage,
+  DocumentDetail,
+  DocumentLookupTarget,
   EntityDetail,
   EntityPage,
   EntityReviewPayload,
@@ -172,6 +174,13 @@ export const api = {
       body: JSON.stringify(payload),
       signal
     }),
+  lookupDocument: (target: DocumentLookupTarget, signal?: AbortSignal) => {
+    const params = new URLSearchParams();
+    if (target.documentId) params.set("document_id", target.documentId);
+    if (target.filePath) params.set("file_path", target.filePath);
+    if (target.shardId) params.set("shard_id", target.shardId);
+    return request<DocumentDetail>(`/api/documents/lookup?${params.toString()}`, { signal });
+  },
   hierarchy: (parentId: string | null, cursor: string | null, signal: AbortSignal, limit = 50) => {
     const path = parentId === null
       ? "/api/hierarchy"

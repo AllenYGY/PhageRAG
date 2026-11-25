@@ -1,6 +1,7 @@
 import { FormEvent, useEffect, useMemo, useState } from "react";
 
 import { api, summarizeMetrics } from "./api";
+import { DocumentViewerModal } from "./components/DocumentViewerModal";
 import { GraphCanvas } from "./components/GraphCanvas";
 import { HierarchyBrowser } from "./components/HierarchyBrowser";
 import { QuerySubgraph } from "./components/QuerySubgraph";
@@ -16,6 +17,7 @@ import type {
   ComponentCursorFilters,
   ComponentCursorPage,
   ComponentCursorSummary,
+  DocumentLookupTarget,
   EntityDetail,
   EntitySummary,
   EvidencePage,
@@ -305,6 +307,7 @@ export default function App() {
   const [neighborGroups, setNeighborGroups] = useState<NeighborGroupPage | null>(null);
   const [evidence, setEvidence] = useState<EvidencePage | null>(null);
   const [evidenceTitle, setEvidenceTitle] = useState<Message>(["", ""]);
+  const [activeDocument, setActiveDocument] = useState<DocumentLookupTarget | null>(null);
   const [componentFilterDraft, setComponentFilterDraft] =
     useState<ComponentCursorFilters>(DEFAULT_COMPONENT_FILTERS);
   const [componentFilters, setComponentFilters] =
@@ -1153,6 +1156,7 @@ export default function App() {
             <RagSearchPanel
               initialQuery={search}
               onExploreSubgraph={(q) => openQuerySubgraph(q)}
+              onOpenDocument={setActiveDocument}
             />
           )}
           {view.kind === "query" && (
@@ -1163,6 +1167,7 @@ export default function App() {
                 undefined
               }
               requestToken={queryLaunch.token}
+              onOpenDocument={setActiveDocument}
             />
           )}
 
@@ -1451,12 +1456,32 @@ export default function App() {
                   <h4>{item.file_path || item.document_id || t("未标注来源", "Source unspecified")}</h4>
                   <p>{item.content ? `${item.content.slice(0, 520)}${item.content.length > 520 ? "…" : ""}` : t("Chunk 内容不可用。", "Chunk content is unavailable.")}</p>
                   <code>{item.chunk_id}</code>
+                  {(item.document_id || item.file_path) && (
+                    <button
+                      type="button"
+                      className="doc-open-btn"
+                      onClick={() =>
+                        setActiveDocument({
+                          documentId: item.document_id,
+                          filePath: item.file_path,
+                          shardId: item.shard_id,
+                          highlightChunkId: item.chunk_id
+                        })
+                      }
+                    >
+                      {t("渲染全文 (Markdown)", "Open document (Markdown)")}
+                    </button>
+                  )}
                 </article>
               ))}
             </section>
           )}
         </aside>
       </div>
+      <DocumentViewerModal
+        target={activeDocument}
+        onClose={() => setActiveDocument(null)}
+      />
     </div>
   );
 }

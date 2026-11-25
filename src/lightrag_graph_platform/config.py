@@ -29,6 +29,7 @@ class Settings(BaseSettings):
     community_reports_path: Path | None = None
     community_reports_frozen_dir: Path | None = None
     community_reports_hierarchy_dir: Path | None = None
+    document_assets_dir: Path | None = None
     frontend_dist: Path = Path("frontend/dist")
     healthcheck_base_url: str = "http://127.0.0.1:9680"
     healthcheck_liveness_path: str = "/health"

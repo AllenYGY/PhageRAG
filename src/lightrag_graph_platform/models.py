@@ -790,3 +790,25 @@ class RagQueryResponse(BaseModel):
     shards: list[RagShardStatus] = Field(default_factory=list)
     related_entities: list[SearchResult] = Field(default_factory=list)
 
+
+class DocumentChunk(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    chunk_id: str
+    content: str
+    tokens: int | None = None
+
+
+class DocumentDetail(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    document_id: str
+    file_path: str
+    shard_id: str
+    title: str
+    chunk_count: int = Field(ge=0)
+    content_markdown: str
+    chunks: list[DocumentChunk] = Field(default_factory=list)
+    graph_version: str
+    has_assets_dir: bool = False
+

@@ -14,7 +14,13 @@ from typing import Annotated, Any, cast
 
 from anyio import to_thread
 from fastapi import FastAPI, Header, HTTPException, Query, Request
-from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, Response
+from fastapi.responses import (
+    FileResponse,
+    HTMLResponse,
+    JSONResponse,
+    PlainTextResponse,
+    Response,
+)
 from fastapi.staticfiles import StaticFiles
 
 from lightrag_graph_platform.alias_state import AliasProjectionState
@@ -43,6 +49,8 @@ from lightrag_graph_platform.models import (
     AuditEntityPage,
     ComponentCursorPage,
     ComponentPage,
+    DocumentChunk,
+    DocumentDetail,
     EntityDetail,
     EntityPage,
     EvidencePage,
@@ -710,6 +718,41 @@ def create_app(
                 },
             ) from error
 
+    @app.get(
+        "/api/documents/lookup",
+        response_model=DocumentDetail,
+    )
+    async def lookup_document(
+        document_id: str | None = Query(default=None, max_length=256),
+        file_path: str | None = Query(default=None, max_length=1024),
+        shard_id: str | None = Query(default=None, max_length=64),
+    ) -> DocumentDetail:
+        if not (document_id and document_id.strip()) and not (file_path and file_path.strip()):
+            raise HTTPException(
+                status_code=400,
+                detail="document_id or file_path is required",
+            )
+        doc = await to_thread.run_sync(
+            _load_document_detail,
+            runtime,
+            document_id,
+            file_path,
+            shard_id,
+        )
+        if doc is None:
+            raise HTTPException(status_code=404, detail="document not found")
+        return doc
+
+    @app.get("/api/documents/assets")
+    async def document_asset(
+        path: str = Query(min_length=1, max_length=1024),
+        file_path: str | None = Query(default=None, max_length=1024),
+    ) -> FileResponse:
+        resolved = _resolve_document_asset(runtime.document_assets_dir, path, file_path)
+        if resolved is None:
+            raise HTTPException(status_code=404, detail="document asset not found")
+        return FileResponse(resolved)
+
     @app.get("/api/entity", response_model=EntityDetail)
     async def entity_by_query(identifier: str = Query(min_length=1)) -> EntityDetail:
         result = await store.entity_detail(identifier)
@@ -1167,6 +1210,99 @@ def _evidence_page(
         graph_version=version,
         truncated=offset + len(items) < total,
     )
+
+
+_ALLOWED_ASSET_SUFFIXES = frozenset(
+    {".png", ".jpg", ".jpeg", ".webp", ".gif", ".svg"}
+)
+
+
+def _extract_markdown_title(content: str, fallback: str) -> str:
+    for line in content.splitlines()[:25]:
+        stripped = line.strip()
+        if stripped.startswith("#"):
+            heading = stripped.lstrip("#").strip()
+            if heading:
+                return heading[:240]
+    return fallback
+
+
+def _load_document_detail(
+    settings: Settings,
+    document_id: str | None,
+    file_path: str | None,
+    shard_id: str | None,
+) -> DocumentDetail | None:
+    if not settings.ledger_path.is_file():
+        return None
+    ledger = Ledger(settings.ledger_path, read_only=True)
+    try:
+        found = ledger.document_chunks(
+            settings.dataset_id,
+            document_id=document_id,
+            file_path=file_path,
+            shard_id=shard_id,
+        )
+        if found is None:
+            return None
+        resolved_doc_id, resolved_file_path, resolved_shard_id, raw_chunks = found
+        version = ledger.published_version(settings.dataset_id)
+    finally:
+        ledger.close()
+
+    chunks = [
+        DocumentChunk(chunk_id=cid, content=content, tokens=tokens)
+        for cid, content, tokens in raw_chunks
+    ]
+    full_markdown = "\n\n".join(c.content.strip() for c in chunks if c.content.strip())
+    title = _extract_markdown_title(full_markdown, resolved_file_path or resolved_doc_id)
+    has_assets_dir = bool(
+        settings.document_assets_dir is not None and settings.document_assets_dir.is_dir()
+    )
+    return DocumentDetail(
+        document_id=resolved_doc_id,
+        file_path=resolved_file_path,
+        shard_id=resolved_shard_id,
+        title=title,
+        chunk_count=len(chunks),
+        content_markdown=full_markdown,
+        chunks=chunks,
+        graph_version=version,
+        has_assets_dir=has_assets_dir,
+    )
+
+
+def _resolve_document_asset(
+    assets_root: Path | None,
+    rel_path: str,
+    doc_file_path: str | None = None,
+) -> Path | None:
+    if assets_root is None or not assets_root.is_dir():
+        return None
+    cleaned = rel_path.strip().replace("\\", "/").lstrip("/")
+    if not cleaned or ".." in Path(cleaned).parts:
+        return None
+    root = assets_root.resolve()
+    candidates: list[Path] = []
+    if doc_file_path:
+        doc_stem = Path(doc_file_path).stem
+        if doc_stem and doc_stem not in {".", ".."}:
+            candidates.append(root / doc_stem / cleaned)
+    candidates.append(root / cleaned)
+
+    for candidate in candidates:
+        try:
+            resolved = candidate.resolve(strict=True)
+        except OSError:
+            continue
+        if not resolved.is_file():
+            continue
+        if not resolved.is_relative_to(root):
+            continue
+        if resolved.suffix.lower() not in _ALLOWED_ASSET_SUFFIXES:
+            continue
+        return resolved
+    return None
 
 
 def _unresolved_refs(settings: Settings) -> int:

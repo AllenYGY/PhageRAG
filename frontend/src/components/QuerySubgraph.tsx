@@ -4,6 +4,7 @@ import { api } from "../api";
 import { useLocale } from "../locale";
 import type { Message } from "../locale";
 import type {
+  DocumentLookupTarget,
   EntityDetail,
   EvidencePage,
   GraphEdge,
@@ -37,6 +38,7 @@ type DetailStatus = "idle" | "loading" | "ready" | "error";
 interface QuerySubgraphProps {
   initialQuery?: string;
   requestToken?: number;
+  onOpenDocument?: (target: DocumentLookupTarget) => void;
 }
 
 interface ActiveRequest {
@@ -101,7 +103,8 @@ function toGraph(result: QuerySubgraphResponse): {
 
 export function QuerySubgraph({
   initialQuery,
-  requestToken
+  requestToken,
+  onOpenDocument
 }: QuerySubgraphProps) {
   const { t, message, formatNumber } = useLocale();
   const [query, setQuery] = useState(() => initialQuery ?? urlValue("q") ?? "");
@@ -783,10 +786,26 @@ export function QuerySubgraph({
                   {evidence?.items.map((item) => (
                     <article className="query-evidence-item" key={`${item.chunk_id}-${item.object_key}`}>
                       <div>
-                        <strong>{t("文档", "Document")} {item.document_id}</strong>
+                        <strong>{item.file_path || `${t("文档", "Document")} ${item.document_id}`}</strong>
                         <code>{t("分片", "Shard")} {item.shard_id} · {item.chunk_id}</code>
                       </div>
                       <blockquote>{item.content}</blockquote>
+                      {onOpenDocument && (item.document_id || item.file_path) && (
+                        <button
+                          type="button"
+                          className="doc-open-btn"
+                          onClick={() =>
+                            onOpenDocument({
+                              documentId: item.document_id,
+                              filePath: item.file_path,
+                              shardId: item.shard_id,
+                              highlightChunkId: item.chunk_id
+                            })
+                          }
+                        >
+                          {t("渲染全文 (Markdown)", "Open document (Markdown)")}
+                        </button>
+                      )}
                     </article>
                   ))}
                   {evidence?.truncated && (

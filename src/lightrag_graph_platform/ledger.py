@@ -2385,6 +2385,95 @@ class Ledger:
         ).fetchone()
         return int(row[0]) if row else 0
 
+    def document_chunks(
+        self,
+        dataset_id: str,
+        *,
+        document_id: str | None = None,
+        file_path: str | None = None,
+        shard_id: str | None = None,
+    ) -> tuple[str, str, str, list[tuple[str, str, int | None]]] | None:
+        """Fetch ordered chunks for a single source document from the ledger."""
+        doc_id = (document_id or "").strip()
+        fpath = (file_path or "").strip()
+        shard = (shard_id or "").strip()
+        if not doc_id and not fpath:
+            return None
+
+        for snap_table in ("published_snapshots", "current_snapshots"):
+            target: tuple[str, str, str] | None = None
+            if doc_id:
+                params: list[Any] = [dataset_id, doc_id]
+                shard_clause = ""
+                if shard:
+                    shard_clause = " AND c.shard_id = ?"
+                    params.append(shard)
+                row = self.connection.execute(
+                    f"""
+                    SELECT c.document_id, c.file_path, c.shard_id
+                    FROM chunks c
+                    JOIN {snap_table} s USING (dataset_id, shard_id, snapshot_id)
+                    WHERE c.dataset_id = ? AND c.document_id = ?{shard_clause}
+                    LIMIT 1
+                    """,
+                    params,
+                ).fetchone()
+                if row:
+                    target = (str(row[0]), str(row[1]), str(row[2]))
+
+            if target is None and fpath:
+                basename = Path(fpath).name
+                params = [dataset_id, fpath, basename]
+                shard_clause = ""
+                if shard:
+                    shard_clause = " AND c.shard_id = ?"
+                    params.append(shard)
+                row = self.connection.execute(
+                    f"""
+                    SELECT c.document_id, c.file_path, c.shard_id
+                    FROM chunks c
+                    JOIN {snap_table} s USING (dataset_id, shard_id, snapshot_id)
+                    WHERE c.dataset_id = ?
+                      AND (c.file_path = ? OR c.file_path = ?){shard_clause}
+                    LIMIT 1
+                    """,
+                    params,
+                ).fetchone()
+                if row:
+                    target = (str(row[0]), str(row[1]), str(row[2]))
+
+            if target is None:
+                continue
+
+            resolved_doc_id, resolved_file_path, resolved_shard_id = target
+            rows = self.connection.execute(
+                f"""
+                SELECT c.chunk_id, c.content, c.tokens
+                FROM chunks c
+                JOIN {snap_table} s USING (dataset_id, shard_id, snapshot_id)
+                WHERE c.dataset_id = ?
+                  AND c.shard_id = ?
+                  AND c.document_id = ?
+                ORDER BY c.chunk_id ASC
+                """,
+                [dataset_id, resolved_shard_id, resolved_doc_id],
+            ).fetchall()
+            if rows:
+                return (
+                    resolved_doc_id,
+                    resolved_file_path,
+                    resolved_shard_id,
+                    [
+                        (
+                            str(r[0]),
+                            str(r[1] or ""),
+                            int(r[2]) if r[2] is not None else None,
+                        )
+                        for r in rows
+                    ],
+                )
+        return None
+
 
 def publish_report(
     path: Path, report: BuildReport, conflicts: dict[str, int], paths: ImportPaths
