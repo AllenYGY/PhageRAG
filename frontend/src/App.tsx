@@ -83,10 +83,10 @@ const QUERY_SUBGRAPH_VIEW: CurrentView = {
 
 const RAG_SEARCH_VIEW: CurrentView = {
   kind: "rag",
-  title: ["8 分片并发检索", "8-Shard RAG Search"],
+  title: ["多片 RAG 检索", "Multi-Shard RAG Search"],
   subtitle: [
-    "并发检索 8 个 LightRAG 分片并汇总答案与文献引用，可一键联动知识图谱子图。",
-    "Query all 8 LightRAG shards concurrently with cited answers and one-click KG subgraph exploration."
+    "基于当前服务器已挂载的 LightRAG 分片并发检索文献与实体，并联动知识图谱子图探索。",
+    "Query currently mounted LightRAG shards concurrently with cited answers and linked KG entity exploration."
   ]
 };
 
@@ -716,10 +716,10 @@ export default function App() {
       setNeighborPage(null);
       setView({
         kind: "core",
-        title: ["2-core 结构骨架", "2-core skeleton"],
+        title: ["2-core 核心骨架", "2-core skeleton"],
         subtitle: [
-          `${formatNumber(subset.nodes.length)} 个高核心度实体`,
-          `High-coreness entities: ${formatNumber(subset.nodes.length)}`
+          `反复剥离所有度数为 1 的单边挂件后保留的闭环主干网（每个节点在骨架内至少有 2 条边）· 当前优先展示 Top ${formatNumber(subset.nodes.length)} 高核心度实体`,
+          `Closed backbone obtained by iteratively pruning all degree-1 leaf nodes (every node has ≥2 links inside the core) · Showing top ${formatNumber(subset.nodes.length)} high-coreness entities`
         ]
       });
       if (subset.truncated) {

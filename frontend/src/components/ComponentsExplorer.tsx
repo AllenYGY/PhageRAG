@@ -27,15 +27,52 @@ type PresetKey = "medium" | "all" | "small" | "pairs" | "custom";
 interface ScalePreset {
   key: Exclude<PresetKey, "custom">;
   label: [string, string];
+  hint: [string, string];
   min_nodes: number;
   max_nodes: number | null;
 }
 
 const SCALE_PRESETS: ScalePreset[] = [
-  { key: "medium", label: ["中型知识岛 (10–100)", "Medium islands (10–100)"], min_nodes: 10, max_nodes: 100 },
-  { key: "all", label: ["全部 (含主分量)", "All (incl. giant)"], min_nodes: 2, max_nodes: null },
-  { key: "small", label: ["小型团簇 (3–9)", "Small clusters (3–9)"], min_nodes: 3, max_nodes: 9 },
-  { key: "pairs", label: ["双节点对 (2)", "Pairs (2)"], min_nodes: 2, max_nodes: 2 }
+  {
+    key: "medium",
+    label: ["中型知识岛 (10–100)", "Medium islands (10–100)"],
+    hint: [
+      "与主图断连、含 10–100 个节点的独立子图（常见为单篇论文作者网或独立专题小网），适合整图直览。",
+      "Disconnected subgraphs with 10–100 nodes (typically standalone paper author nets or niche topic clusters), ideal for full inspection."
+    ],
+    min_nodes: 10,
+    max_nodes: 100
+  },
+  {
+    key: "all",
+    label: ["全部 (含主分量)", "All (incl. giant)"],
+    hint: [
+      "包含所有连通分量（≥2 节点），首位为占全库 ~92.8% 的巨型主连通分量，其余按规模降序排列。",
+      "All connected components (≥2 nodes), starting with the ~92.8% giant component followed by smaller islands."
+    ],
+    min_nodes: 2,
+    max_nodes: null
+  },
+  {
+    key: "small",
+    label: ["小型团簇 (3–9)", "Small clusters (3–9)"],
+    hint: [
+      "3–9 个节点的局部实体小团，通常是局部段落抽取出的独立概念组，尚未桥接到主网。",
+      "Small 3–9 node local groups extracted from isolated passages that have not bridged into the main graph."
+    ],
+    min_nodes: 3,
+    max_nodes: 9
+  },
+  {
+    key: "pairs",
+    label: ["双节点对 (2)", "Pairs (2)"],
+    hint: [
+      "仅由 2 个实体与 1 条关系组成的最小边缘弱关联碎片（A — B）。",
+      "Minimal 2-node, 1-edge peripheral fragments (A — B)."
+    ],
+    min_nodes: 2,
+    max_nodes: 2
+  }
 ];
 
 type ShapeKind = "giant" | "star" | "cluster" | "pair" | "mesh";
@@ -269,6 +306,7 @@ export function ComponentsExplorer({ onOpenDocument, onOpenHierarchy }: Props) {
   );
 
   const activeShape = selectedComponent ? classifyShape(selectedComponent) : null;
+  const activePreset = SCALE_PRESETS.find((item) => item.key === preset) ?? null;
 
   return (
     <section className="comp-explorer" aria-label={t("连通分量工作台", "Connected components workbench")}>
@@ -279,6 +317,7 @@ export function ComponentsExplorer({ onOpenDocument, onOpenHierarchy }: Props) {
               key={item.key}
               type="button"
               className={preset === item.key ? "comp-preset-btn active" : "comp-preset-btn"}
+              title={t(item.hint[0], item.hint[1])}
               onClick={() => selectPreset(item)}
               disabled={listLoading}
             >
@@ -333,6 +372,12 @@ export function ComponentsExplorer({ onOpenDocument, onOpenHierarchy }: Props) {
             </div>
           </div>
         </details>
+        {activePreset && (
+          <p className="comp-preset-hint">
+            <strong>{t(activePreset.label[0], activePreset.label[1])}：</strong>
+            {t(activePreset.hint[0], activePreset.hint[1])}
+          </p>
+        )}
       </div>
 
       {listError && (

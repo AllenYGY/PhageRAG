@@ -73,14 +73,24 @@ export function RagSearchPanel({ initialQuery = "", onExploreSubgraph, onOpenDoc
     }
   };
 
+  const mountedIds = health?.shards.map((s) => `shard_${s.shard}`) ?? [];
+
   return (
-    <section className="rag-panel" aria-label={t("8 分片并发 RAG 检索", "8-Shard Concurrent RAG Search")}>
+    <section className="rag-panel" aria-label={t("多片并发 RAG 检索", "Multi-Shard Concurrent RAG Search")}>
       <div className="rag-status-bar">
         <div>
           <strong>
-            {t("8 分片检索网关", "8-Shard RAG Gateway")}
-            {health ? ` · ${health.shards_ok}/${health.shards_total}` : ""}
+            {t("当前已挂载检索分片", "Mounted RAG Shards")}
+            {health ? ` · ${health.shards_ok}/${health.shards_total} ${t("在线", "online")}` : ""}
           </strong>
+          {mountedIds.length > 0 && (
+            <div style={{ fontSize: "0.8rem", color: "var(--muted)", marginTop: 2 }}>
+              {t(
+                `已按当前服务器内存自动挂载：${mountedIds.join("、")}`,
+                `Mounted on this host: ${mountedIds.join(", ")}`
+              )}
+            </div>
+          )}
           {health?.detail && (
             <div style={{ fontSize: "0.8rem", color: "var(--muted)", marginTop: 2 }}>
               {health.detail}
@@ -94,7 +104,7 @@ export function RagSearchPanel({ initialQuery = "", onExploreSubgraph, onOpenDoc
               className={`rag-shard-pill ${shard.ok ? "ok" : "bad"}`}
               title={shard.error || `${shard.elapsed_seconds ?? 0}s`}
             >
-              {shard.shard} {shard.ok ? "OK" : "ERR"}
+              shard_{shard.shard} {shard.ok ? "OK" : "ERR"}
             </span>
           ))}
           <button type="button" onClick={() => void loadHealth()} disabled={healthLoading}>
@@ -110,8 +120,8 @@ export function RagSearchPanel({ initialQuery = "", onExploreSubgraph, onOpenDoc
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder={t(
-              "输入科研问题并发检索 8 个 LightRAG 分片，例如：What mechanisms mediate phage resistance?",
-              "Ask a research question across all 8 LightRAG shards..."
+              "输入科研问题并发检索当前已挂载的 LightRAG 分片，例如：What mechanisms mediate phage resistance?",
+              "Ask a research question across mounted LightRAG shards..."
             )}
             minLength={2}
             required
