@@ -185,3 +185,45 @@ def test_rag_gateway_proxies_8_shards_links_entities_and_flags_partial() -> None
         assert store.search_calls == []
         assert store.lookup_calls == [["CRISPR", "LamB", "UnmappedTerm"]]
         assert [entity["name"] for entity in body["related_entities"]] == ["CRISPR", "LamB"]
+
+
+def test_rag_gateway_stream_enriches_meta_with_linked_entities() -> None:
+    sse_body = (
+        'event: status\ndata: {"stage": "querying_shards"}\n\n'
+        'event: meta\ndata: {"references": '
+        '[{"reference_id": "1", "file_path": "paper_a.md", "shard": "00"}], '
+        '"entities": [{"entity_name": "CRISPR"}], '
+        '"metadata": {"shards_total": 2, "shards_ok": 2, "single_pass_keywords": true, '
+        '"shard_results": [{"shard": "00", "ok": true, "elapsed_seconds": 0.4}, '
+        '{"shard": "02", "ok": true, "elapsed_seconds": 0.5}]}}\n\n'
+        'event: chunk\ndata: {"delta": "CRISPR-Cas "}\n\n'
+        'event: chunk\ndata: {"delta": "blocks phage infection."}\n\n'
+        'event: done\ndata: {"elapsed_seconds": 1.2, "cached": false}\n\n'
+    )
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/query/stream":
+            return httpx.Response(
+                200,
+                headers={"Content-Type": "text/event-stream"},
+                content=sse_body.encode("utf-8"),
+            )
+        return httpx.Response(404)
+
+    settings = Settings(rag_gateway_url="http://gateway.local:9660")
+    gateway = RagGatewayClient(settings, transport=httpx.MockTransport(handler))
+    store = _LinkingStore()
+    app = create_app(settings, graph_store=cast(Any, store), rag_gateway=gateway)
+    with TestClient(app) as client:
+        resp = client.post(
+            "/api/rag/query/stream",
+            json={"query": "How does CRISPR block phage?", "mode": "mix"},
+        )
+        assert resp.status_code == 200
+        text = resp.text
+        assert "event: meta" in text
+        assert '"related_entities":' in text
+        assert '"name": "CRISPR"' in text
+        assert '"single_pass_keywords": true' in text
+        assert "blocks phage infection." in text
+        assert store.search_calls == []

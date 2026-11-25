@@ -762,9 +762,9 @@ class RagQueryRequest(BaseModel):
 
     query: str = Field(min_length=2, max_length=2000)
     mode: Literal["mix", "hybrid", "local", "global", "naive"] = "mix"
-    top_k: int = Field(default=5, ge=1, le=50)
-    max_chunks: int = Field(default=40, ge=1, le=200)
-    max_references: int = Field(default=60, ge=1, le=200)
+    top_k: int = Field(default=3, ge=1, le=50)
+    max_chunks: int = Field(default=16, ge=1, le=200)
+    max_references: int = Field(default=30, ge=1, le=200)
     include_subgraph_links: bool = True
 
 

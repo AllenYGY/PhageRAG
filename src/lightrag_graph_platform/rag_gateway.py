@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import json
 import time
+from collections.abc import AsyncIterator
 from typing import Any, Literal
 
 import httpx
@@ -183,6 +185,84 @@ class RagGatewayClient:
             ),
             entity_names,
         )
+
+    async def stream_events(
+        self, request: RagQueryRequest
+    ) -> AsyncIterator[tuple[str, dict[str, Any]]]:
+        """Stream structured (event_name, payload_dict) tuples from gateway POST /query/stream."""
+        if not self.configured:
+            raise RagGatewayUnavailable(
+                "Multi-shard RAG gateway is not configured (set LGP_RAG_GATEWAY_URL)",
+                status_code=503,
+            )
+        body: dict[str, Any] = {
+            "query": request.query,
+            "mode": request.mode,
+            "top_k": request.top_k,
+            "max_chunks": request.max_chunks,
+            "max_references": request.max_references,
+            "include_references": True,
+        }
+        timeout = httpx.Timeout(self._timeout)
+        try:
+            async with (
+                httpx.AsyncClient(timeout=timeout, transport=self._transport) as client,
+                client.stream(
+                    "POST",
+                    f"{self._base_url}/query/stream",
+                    headers={
+                        **self._headers(),
+                        "Accept": "text/event-stream",
+                        "Content-Type": "application/json",
+                    },
+                    json=body,
+                ) as response,
+            ):
+                if response.status_code in {401, 403}:
+                    raise RagGatewayUnavailable(
+                        "RAG gateway rejected API key", status_code=502
+                    )
+                if response.status_code >= 400:
+                    await response.aread()
+                    detail = _extract_error_detail(response)
+                    raise RagGatewayUnavailable(
+                        f"RAG gateway stream failed (HTTP {response.status_code}): {detail}",
+                        status_code=502,
+                    )
+                event_name = "message"
+                data_lines: list[str] = []
+                async for line in response.aiter_lines():
+                    if line == "":
+                        if data_lines:
+                            raw_data = "\n".join(data_lines)
+                            try:
+                                parsed = json.loads(raw_data)
+                                if isinstance(parsed, dict):
+                                    yield event_name, parsed
+                            except json.JSONDecodeError:
+                                pass
+                            data_lines = []
+                            event_name = "message"
+                        continue
+                    if line.startswith("event:"):
+                        event_name = line[6:].strip() or "message"
+                    elif line.startswith("data:"):
+                        data_lines.append(line[5:].lstrip())
+                if data_lines:
+                    try:
+                        parsed = json.loads("\n".join(data_lines))
+                        if isinstance(parsed, dict):
+                            yield event_name, parsed
+                    except json.JSONDecodeError:
+                        pass
+        except httpx.TimeoutException as error:
+            raise RagGatewayUnavailable(
+                "Multi-shard RAG stream timed out", status_code=504
+            ) from error
+        except httpx.HTTPError as error:
+            raise RagGatewayUnavailable(
+                f"Multi-shard RAG gateway unreachable: {error}", status_code=502
+            ) from error
 
 
 def _parse_shards(raw: Any) -> list[RagShardStatus]:

@@ -20,6 +20,7 @@ from fastapi.responses import (
     JSONResponse,
     PlainTextResponse,
     Response,
+    StreamingResponse,
 )
 from fastapi.staticfiles import StaticFiles
 
@@ -583,6 +584,89 @@ def create_app(
                 # Best-effort KG entity linking must never fail a successful RAG answer.
                 _LOGGER.debug("failed to link KG entities for rag query", exc_info=True)
         return result
+
+    @app.post("/api/rag/query/stream")
+    async def rag_query_stream(payload: RagQueryRequest) -> StreamingResponse:
+        if not gateway.configured:
+            raise HTTPException(
+                status_code=503,
+                detail="Multi-shard RAG gateway is not configured (set LGP_RAG_GATEWAY_URL)",
+            )
+
+        async def sse_proxy() -> AsyncIterator[str]:
+            import json as _json
+
+            from lightrag_graph_platform.rag_gateway import (
+                _parse_entity_names,
+                _parse_references,
+                _parse_shards,
+            )
+
+            try:
+                async for event_name, data in gateway.stream_events(payload):
+                    if event_name == "meta":
+                        raw_meta = data.get("metadata")
+                        metadata: dict[str, Any] = (
+                            raw_meta if isinstance(raw_meta, dict) else {}
+                        )
+                        shards = _parse_shards(
+                            metadata.get("shards") or metadata.get("shard_results")
+                        )
+                        shards_total = int(metadata.get("shards_total", len(shards)))
+                        shards_ok = int(
+                            metadata.get("shards_ok", sum(1 for s in shards if s.ok))
+                        )
+                        references = _parse_references(data.get("references"))
+                        entity_names = _parse_entity_names(data.get("entities"))
+                        linked = []
+                        if payload.include_subgraph_links and entity_names:
+                            try:
+                                linked = await store.entities_by_names(
+                                    entity_names, limit=12
+                                )
+                            except Exception:
+                                _LOGGER.debug(
+                                    "failed to link KG entities for rag stream",
+                                    exc_info=True,
+                                )
+                        enriched = {
+                            "query": payload.query,
+                            "mode": payload.mode,
+                            "shards_total": shards_total,
+                            "shards_ok": shards_ok,
+                            "partial": shards_total > 0 and shards_ok < shards_total,
+                            "cached": bool(metadata.get("cached", False)),
+                            "single_pass_keywords": bool(
+                                metadata.get("single_pass_keywords", False)
+                            ),
+                            "shards": [s.model_dump() for s in shards],
+                            "references": [r.model_dump() for r in references],
+                            "related_entities": [e.model_dump() for e in linked],
+                        }
+                        yield (
+                            f"event: meta\n"
+                            f"data: {_json.dumps(enriched, ensure_ascii=False)}\n\n"
+                        )
+                    else:
+                        yield (
+                            f"event: {event_name}\n"
+                            f"data: {_json.dumps(data, ensure_ascii=False)}\n\n"
+                        )
+            except RagGatewayUnavailable as error:
+                err_payload = {"detail": error.detail, "status_code": error.status_code}
+                yield (
+                    f"event: error\n"
+                    f"data: {_json.dumps(err_payload, ensure_ascii=False)}\n\n"
+                )
+
+        return StreamingResponse(
+            sse_proxy(),
+            media_type="text/event-stream",
+            headers={
+                "Cache-Control": "no-cache",
+                "X-Accel-Buffering": "no",
+            },
+        )
 
     @app.get("/api/entities/search", response_model=SearchPage)
     async def search_entities(

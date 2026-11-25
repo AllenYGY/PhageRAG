@@ -174,6 +174,79 @@ export const api = {
       body: JSON.stringify(payload),
       signal
     }),
+  ragQueryStream: async (
+    payload: RagQueryRequest,
+    handlers: {
+      onStatus?: (stage: string) => void;
+      onMeta?: (meta: Omit<RagQueryResponse, "answer" | "elapsed_seconds"> & { cached?: boolean }) => void;
+      onChunk?: (delta: string) => void;
+      onDone?: (info: { elapsed_seconds: number; cached?: boolean }) => void;
+    },
+    signal?: AbortSignal
+  ): Promise<void> => {
+    const response = await fetch("/api/rag/query/stream", {
+      method: "POST",
+      headers: {
+        Accept: "text/event-stream",
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify(payload),
+      signal
+    });
+    if (!response.ok || !response.body) {
+      let detail = `${response.status} ${response.statusText}`;
+      try {
+        const errBody = await response.json();
+        if (typeof errBody.detail === "string") detail = errBody.detail;
+      } catch {
+        // ignore
+      }
+      throw new HttpError(response.status, detail);
+    }
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+    const dispatchEvent = (block: string) => {
+      let eventName = "message";
+      const dataLines: string[] = [];
+      for (const rawLine of block.split("\n")) {
+        const line = rawLine.replace(/\r$/, "");
+        if (line.startsWith("event:")) {
+          eventName = line.slice(6).trim();
+        } else if (line.startsWith("data:")) {
+          dataLines.push(line.slice(5).trimStart());
+        }
+      }
+      if (dataLines.length === 0) return;
+      const parsed = JSON.parse(dataLines.join("\n"));
+      if (eventName === "status") {
+        handlers.onStatus?.(String(parsed.stage || ""));
+      } else if (eventName === "meta") {
+        handlers.onMeta?.(parsed);
+      } else if (eventName === "chunk") {
+        handlers.onChunk?.(String(parsed.delta || ""));
+      } else if (eventName === "done") {
+        handlers.onDone?.(parsed);
+      } else if (eventName === "error") {
+        throw new Error(String(parsed.detail || "Stream failed"));
+      }
+    };
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      let sepIndex = buffer.indexOf("\n\n");
+      while (sepIndex !== -1) {
+        const block = buffer.slice(0, sepIndex).trim();
+        buffer = buffer.slice(sepIndex + 2);
+        if (block) dispatchEvent(block);
+        sepIndex = buffer.indexOf("\n\n");
+      }
+    }
+    if (buffer.trim()) {
+      dispatchEvent(buffer.trim());
+    }
+  },
   lookupDocument: (target: DocumentLookupTarget, signal?: AbortSignal) => {
     const params = new URLSearchParams();
     if (target.documentId) params.set("document_id", target.documentId);

@@ -25,8 +25,10 @@ export function RagSearchPanel({ initialQuery = "", onExploreSubgraph, onOpenDoc
   const [healthLoading, setHealthLoading] = useState(false);
   const [query, setQuery] = useState(initialQuery);
   const [mode, setMode] = useState<RagQueryMode>("mix");
-  const [topK, setTopK] = useState(5);
+  const [topK, setTopK] = useState(3);
   const [submitting, setSubmitting] = useState(false);
+  const [stageLabel, setStageLabel] = useState<string | null>(null);
+  const [cachedHit, setCachedHit] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<RagQueryResponse | null>(null);
 
@@ -57,19 +59,54 @@ export function RagSearchPanel({ initialQuery = "", onExploreSubgraph, onOpenDoc
     const cleaned = query.trim();
     if (cleaned.length < 2) return;
     setSubmitting(true);
+    setStageLabel(t("正在提取检索关键词…", "Extracting search keywords…"));
+    setCachedHit(false);
     setError(null);
+    setResult(null);
     try {
-      const response = await api.ragQuery({
-        query: cleaned,
-        mode,
-        top_k: topK,
-        include_subgraph_links: true
-      });
-      setResult(response);
+      await api.ragQueryStream(
+        {
+          query: cleaned,
+          mode,
+          top_k: topK,
+          include_subgraph_links: true
+        },
+        {
+          onStatus: (stage) => {
+            if (stage === "extracting_keywords") {
+              setStageLabel(t("正在单次提取关键词…", "Extracting keywords once…"));
+            } else if (stage === "querying_shards") {
+              setStageLabel(t("正在并发检索已挂载分片…", "Querying mounted shards…"));
+            }
+          },
+          onMeta: (meta) => {
+            setCachedHit(Boolean(meta.cached));
+            setStageLabel(t("正在流式生成回答…", "Streaming answer…"));
+            setResult({
+              ...meta,
+              answer: "",
+              elapsed_seconds: 0
+            });
+          },
+          onChunk: (delta) => {
+            setResult((prev) =>
+              prev ? { ...prev, answer: `${prev.answer}${delta}` } : prev
+            );
+          },
+          onDone: (info) => {
+            if (info.cached) setCachedHit(true);
+            setStageLabel(null);
+            setResult((prev) =>
+              prev ? { ...prev, elapsed_seconds: info.elapsed_seconds } : prev
+            );
+          }
+        }
+      );
     } catch (err) {
       setError(err instanceof Error ? err.message : t("检索失败", "RAG query failed"));
     } finally {
       setSubmitting(false);
+      setStageLabel(null);
     }
   };
 
@@ -152,6 +189,12 @@ export function RagSearchPanel({ initialQuery = "", onExploreSubgraph, onOpenDoc
         </div>
       </form>
 
+      {submitting && stageLabel && (
+        <p className="version-warning" role="status">
+          {stageLabel}
+        </p>
+      )}
+
       {error && (
         <div className="error-banner" role="alert">
           <span>{error}</span>
@@ -173,8 +216,8 @@ export function RagSearchPanel({ initialQuery = "", onExploreSubgraph, onOpenDoc
             <div className="rag-answer-meta">
               <span>
                 {t(
-                  `模式: ${result.mode} · 命中分片 ${result.shards_ok}/${result.shards_total} · 耗时 ${result.elapsed_seconds}s`,
-                  `Mode: ${result.mode} · Shards ${result.shards_ok}/${result.shards_total} · ${result.elapsed_seconds}s`
+                  `模式: ${result.mode} · 命中分片 ${result.shards_ok}/${result.shards_total}${result.elapsed_seconds > 0 ? ` · 耗时 ${result.elapsed_seconds}s` : ""}${cachedHit ? " · 缓存命中" : ""}`,
+                  `Mode: ${result.mode} · Shards ${result.shards_ok}/${result.shards_total}${result.elapsed_seconds > 0 ? ` · ${result.elapsed_seconds}s` : ""}${cachedHit ? " · cached" : ""}`
                 )}
               </span>
               <div className="rag-shard-pills">
