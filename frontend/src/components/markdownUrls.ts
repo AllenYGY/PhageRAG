@@ -1,3 +1,27 @@
+export function normalizeLightRagText(raw: string, splitSep = true): string {
+  if (!raw) return "";
+  const normalized = raw.replace(/\r\n/g, "\n").trim();
+  if (!splitSep || !/<\|?sep\|?>|&lt;\|?sep\|?&gt;/i.test(normalized)) {
+    return normalized;
+  }
+  const parts = normalized
+    .split(/\s*(?:<\|?sep\|?>|&lt;\|?sep\|?&gt;)\s*/gi)
+    .map((part) => part.trim())
+    .filter(Boolean);
+  const unique: string[] = [];
+  const seen = new Set<string>();
+  for (const part of parts) {
+    const key = part.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    unique.push(part);
+  }
+  if (unique.length <= 1) {
+    return unique[0] ?? "";
+  }
+  return unique.map((part) => `- ${part}`).join("\n");
+}
+
 export function resolveMarkdownImageSrc(rawSrc: string, documentFilePath?: string): string | null {
   const trimmed = rawSrc.trim().replace(/^<|>$/g, "");
   if (!trimmed) return null;

@@ -4,6 +4,7 @@ import { api, summarizeMetrics } from "./api";
 import { DocumentViewerModal } from "./components/DocumentViewerModal";
 import { GraphCanvas } from "./components/GraphCanvas";
 import { HierarchyBrowser } from "./components/HierarchyBrowser";
+import { MarkdownRenderer } from "./components/MarkdownRenderer";
 import { QuerySubgraph } from "./components/QuerySubgraph";
 import { RagSearchPanel } from "./components/RagSearchPanel";
 import { TopologyOverviewPanel } from "./components/TopologyOverviewPanel";
@@ -1330,7 +1331,11 @@ export default function App() {
             <article className="entity-panel">
               <h3>{entityDetail.name}</h3>
               <p className="source-id">{entityDetail.source_id}</p>
-              <p>{entityDetail.description || t("此实体暂无描述。", "This entity has no description.")}</p>
+              {entityDetail.description ? (
+                <MarkdownRenderer markdown={entityDetail.description} compact />
+              ) : (
+                <p>{t("此实体暂无描述。", "This entity has no description.")}</p>
+              )}
               <div className="entity-facts">
                 <div><span>{t("分片", "Shards")}</span><strong>{entityDetail.source_shards.join(" · ") || "—"}</strong></div>
                 <div><span>{t("证据", "Evidence")}</span><strong>{formatNumber(entityDetail.evidence_count)}</strong></div>
@@ -1409,7 +1414,13 @@ export default function App() {
 
           {selectedEdge && (
             <article className="edge-panel">
-              <h3>{selectedEdge.description || t("无描述关系", "Relationship without a description")}</h3>
+              {selectedEdge.description ? (
+                <div className="edge-description-md">
+                  <MarkdownRenderer markdown={selectedEdge.description} compact />
+                </div>
+              ) : (
+                <h3>{t("无描述关系", "Relationship without a description")}</h3>
+              )}
               <div className="entity-facts">
                 <div><span>{t("分片出现", "Shard occurrences")}</span><strong>{formatNumber(selectedEdge.occurrence_count)}</strong></div>
                 <div><span>{t("证据", "Evidence")}</span><strong>{formatNumber(selectedEdge.evidence_count)}</strong></div>
@@ -1454,7 +1465,15 @@ export default function App() {
                     <span>{Object.hasOwn(EVIDENCE_STATUSES, item.status) ? message(EVIDENCE_STATUSES[item.status]) : item.status}</span>
                   </div>
                   <h4>{item.file_path || item.document_id || t("未标注来源", "Source unspecified")}</h4>
-                  <p>{item.content ? `${item.content.slice(0, 520)}${item.content.length > 520 ? "…" : ""}` : t("Chunk 内容不可用。", "Chunk content is unavailable.")}</p>
+                  {item.content ? (
+                    <MarkdownRenderer
+                      markdown={`${item.content.slice(0, 520)}${item.content.length > 520 ? "…" : ""}`}
+                      documentFilePath={item.file_path}
+                      compact
+                    />
+                  ) : (
+                    <p>{t("Chunk 内容不可用。", "Chunk content is unavailable.")}</p>
+                  )}
                   <code>{item.chunk_id}</code>
                   {(item.document_id || item.file_path) && (
                     <button

@@ -15,6 +15,7 @@ import type {
   QuerySubgraphResponse
 } from "../types";
 import { GraphCanvas } from "./GraphCanvas";
+import { MarkdownRenderer } from "./MarkdownRenderer";
 import {
   compactRelationLabel,
   graphTypeLegend,
@@ -726,7 +727,13 @@ export function QuerySubgraph({
                   {detailStatus === "loading" && <p className="query-panel-state" role="status">{t("正在加载实体详情与原文…", "Loading entity details and source text…")}</p>}
                   {detailStatus === "error" && detailFailure && <p className="query-panel-error" role="alert">{message(detailFailure)}</p>}
                   {entityDetail && (
-                    <p className="query-description">{entityDetail.description || t("此实体暂无描述。", "This entity has no description.")}</p>
+                    entityDetail.description ? (
+                      <div className="query-description">
+                        <MarkdownRenderer markdown={entityDetail.description} compact />
+                      </div>
+                    ) : (
+                      <p className="query-description">{t("此实体暂无描述。", "This entity has no description.")}</p>
+                    )
                   )}
                   <dl className="query-detail-facts">
                     <div><dt>{t("可见关系", "Visible links")}</dt><dd>{formatNumber(graph.edges.filter((edge) => edge.source === selectedNode.id || edge.target === selectedNode.id).length)}</dd></div>
@@ -752,7 +759,13 @@ export function QuerySubgraph({
                 <article className="query-inspector-body">
                   <header>
                     <span>{t("无向关系", "Undirected relationship")}</span>
-                    <h2>{selectedEdge.description || t("未描述关系", "Unlabelled relationship")}</h2>
+                    {selectedEdge.description ? (
+                      <div className="query-description">
+                        <MarkdownRenderer markdown={selectedEdge.description} compact />
+                      </div>
+                    ) : (
+                      <h2>{t("未描述关系", "Unlabelled relationship")}</h2>
+                    )}
                     <p>{edgeEndpoint(selectedEdge.start_id)} — {edgeEndpoint(selectedEdge.end_id)}</p>
                     <code>{selectedEdge.edge_key}</code>
                   </header>
@@ -790,7 +803,13 @@ export function QuerySubgraph({
                         <strong>{item.file_path || `${t("文档", "Document")} ${item.document_id}`}</strong>
                         <code>{t("分片", "Shard")} {item.shard_id} · {item.chunk_id}</code>
                       </div>
-                      <blockquote>{item.content}</blockquote>
+                      <blockquote>
+                        <MarkdownRenderer
+                          markdown={item.content}
+                          documentFilePath={item.file_path}
+                          compact
+                        />
+                      </blockquote>
                       {onOpenDocument && (item.document_id || item.file_path) && (
                         <button
                           type="button"

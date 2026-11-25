@@ -189,6 +189,38 @@
   color: var(--ink, #172033);
 }
 
+.md-body-compact {
+  font-size: 13.5px;
+  line-height: 1.58;
+}
+
+.md-body-compact > :first-child {
+  margin-top: 0;
+}
+
+.md-body-compact > :last-child {
+  margin-bottom: 0;
+}
+
+.md-body-compact h1,
+.md-body-compact h2,
+.md-body-compact h3 {
+  font-size: 0.98rem;
+  border-bottom: 0;
+  padding-bottom: 0;
+  margin: 0.65em 0 0.3em;
+}
+
+.md-body-compact ul,
+.md-body-compact ol {
+  margin: 0.35em 0;
+  padding-left: 1.25em;
+}
+
+.md-body-compact p {
+  margin: 0.4em 0;
+}
+
 .md-body h1,
 .md-body h2,
 .md-body h3,

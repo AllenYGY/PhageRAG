@@ -1,10 +1,16 @@
 import { Fragment, ReactNode, useState } from "react";
 
-import { resolveMarkdownImageSrc, sanitizeLinkHref } from "./markdownUrls";
+import {
+  normalizeLightRagText,
+  resolveMarkdownImageSrc,
+  sanitizeLinkHref
+} from "./markdownUrls";
 
 interface Props {
   markdown: string;
   documentFilePath?: string;
+  compact?: boolean;
+  splitSep?: boolean;
 }
 
 function MarkdownImage({
@@ -102,8 +108,14 @@ function isTableSeparator(line: string): boolean {
   return cells.length > 0 && cells.every((cell) => /^:?-{2,}:?$/.test(cell));
 }
 
-export function MarkdownRenderer({ markdown, documentFilePath }: Props) {
-  const lines = markdown.replace(/\r\n/g, "\n").split("\n");
+export function MarkdownRenderer({
+  markdown,
+  documentFilePath,
+  compact = false,
+  splitSep = true
+}: Props) {
+  const prepared = normalizeLightRagText(markdown, splitSep);
+  const lines = prepared.replace(/\r\n/g, "\n").split("\n");
   const blocks: ReactNode[] = [];
   let index = 0;
 
@@ -281,5 +293,5 @@ export function MarkdownRenderer({ markdown, documentFilePath }: Props) {
     );
   }
 
-  return <div className="md-body">{blocks}</div>;
+  return <div className={compact ? "md-body md-body-compact" : "md-body"}>{blocks}</div>;
 }

@@ -2,9 +2,21 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
+  normalizeLightRagText,
   resolveMarkdownImageSrc,
   sanitizeLinkHref,
 } from "../src/components/markdownUrls.ts";
+
+test("normalizeLightRagText splits <SEP> markers into deduplicated Markdown bullets", () => {
+  assert.equal(
+    normalizeLightRagText("Targets **E. coli**.<SEP>Targets **E. coli**.<SEP>Used in phage therapy."),
+    "- Targets **E. coli**.\n- Used in phage therapy.",
+  );
+  assert.equal(
+    normalizeLightRagText("Single **bold** description"),
+    "Single **bold** description",
+  );
+});
 
 test("resolveMarkdownImageSrc routes relative image paths through document assets API", () => {
   assert.equal(

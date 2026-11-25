@@ -623,7 +623,13 @@ export function mergeSubgraphExpansion(
 }
 
 export function compactRelationLabel(description: string, limit = 40): string {
-  const normalized = description.trim().replace(/\s+/g, " ");
+  const normalized = description
+    .replace(/\s*(?:<\|?sep\|?>|&lt;\|?sep\|?&gt;)\s*/gi, " · ")
+    .replace(/\*\*([^*]+)\*\*/g, "$1")
+    .replace(/__([^_]+)__/g, "$1")
+    .replace(/`([^`]+)`/g, "$1")
+    .trim()
+    .replace(/\s+/g, " ");
   if (normalized.length <= limit) return normalized;
   return `${normalized.slice(0, Math.max(1, limit - 1))}…`;
 }

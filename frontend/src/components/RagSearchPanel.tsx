@@ -8,6 +8,7 @@ import type {
   RagQueryMode,
   RagQueryResponse
 } from "../types";
+import { MarkdownRenderer } from "./MarkdownRenderer";
 import "./rag-search.css";
 
 interface Props {
@@ -175,7 +176,9 @@ export function RagSearchPanel({ initialQuery = "", onExploreSubgraph, onOpenDoc
                 ))}
               </div>
             </div>
-            <div className="rag-answer-body">{result.answer}</div>
+            <div className="rag-answer-body">
+              <MarkdownRenderer markdown={result.answer} />
+            </div>
             {result.related_entities.length > 0 && (
               <div className="rag-link-actions">
                 <button
