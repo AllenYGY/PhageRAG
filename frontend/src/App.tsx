@@ -8,11 +8,7 @@ import { RagSearchPanel } from "./components/RagSearchPanel";
 import { TopologyOverviewPanel } from "./components/TopologyOverviewPanel";
 import {
   ComponentCursorList,
-  ComponentFilterControls,
-  EntityReviewForm,
-  QualityEntityDetails,
-  QualityEntityList,
-  QualityFilterControls
+  ComponentFilterControls
 } from "./components/QualityControls";
 import { useLocale } from "./locale";
 import type { Message } from "./locale";
@@ -21,7 +17,6 @@ import type {
   ComponentCursorPage,
   ComponentCursorSummary,
   EntityDetail,
-  EntityReviewPayload,
   EntitySummary,
   EvidencePage,
   GraphEdge,
@@ -32,9 +27,6 @@ import type {
   NeighborGroupPage,
   NeighborPage,
   OverviewResponse,
-  QualityEntity,
-  QualityEntityFilters,
-  QualityEntityPage,
   QualitySummary,
   ReadinessResponse,
   SearchResult
@@ -49,8 +41,7 @@ type ViewKind =
   | "hierarchy"
   | "query"
   | "rag"
-  | "core"
-  | "audit";
+  | "core";
 
 interface CurrentView {
   kind: ViewKind;
@@ -62,7 +53,6 @@ interface EntityLoadOptions {
   keepView?: boolean;
   openEvidence?: boolean;
   graphVersion?: string;
-  quality?: QualityEntity;
 }
 
 const GRAPH_CHANGED: Message = [
@@ -107,19 +97,6 @@ function knownGraphVersion(value: string | undefined): string | undefined {
   return value && !["unknown", "unavailable", "unpublished"].includes(value) ? value : undefined;
 }
 
-function defaultQualityFilters(): QualityEntityFilters {
-  return {
-    text: "",
-    degrees: [0, 1],
-    evidence_statuses: [],
-    conflicts: [],
-    conflict_only: false,
-    review_statuses: [],
-    quarantined: null,
-    shards: []
-  };
-}
-
 const DEFAULT_COMPONENT_FILTERS: ComponentCursorFilters = {
   min_nodes: 1,
   max_nodes: 100,
@@ -137,17 +114,6 @@ function combineMessages(messages: Message[]): Message | null {
     messages.map(([zh]) => zh).join(" · "),
     messages.map(([, en]) => en).join(" · ")
   ] : null;
-}
-
-function cloneQualityFilters(filters: QualityEntityFilters): QualityEntityFilters {
-  return {
-    ...filters,
-    degrees: [...filters.degrees],
-    evidence_statuses: [...filters.evidence_statuses],
-    conflicts: [...filters.conflicts],
-    review_statuses: [...filters.review_statuses],
-    shards: [...filters.shards]
-  };
 }
 
 const SEARCH_REASON_LABELS: Record<SearchResult["match_reason"], Message> = {
@@ -339,19 +305,6 @@ export default function App() {
   const [neighborGroups, setNeighborGroups] = useState<NeighborGroupPage | null>(null);
   const [evidence, setEvidence] = useState<EvidencePage | null>(null);
   const [evidenceTitle, setEvidenceTitle] = useState<Message>(["", ""]);
-  const [qualityFilterDraft, setQualityFilterDraft] = useState<QualityEntityFilters>(
-    defaultQualityFilters
-  );
-  const [qualityFilters, setQualityFilters] = useState<QualityEntityFilters>(
-    defaultQualityFilters
-  );
-  const [qualityPage, setQualityPage] = useState<QualityEntityPage | null>(null);
-  const [qualityCursor, setQualityCursor] = useState<string | null>(null);
-  const [qualityCursorStack, setQualityCursorStack] = useState<Array<string | null>>([]);
-  const [selectedQualityEntity, setSelectedQualityEntity] =
-    useState<QualityEntity | null>(null);
-  const [reviewing, setReviewing] = useState(false);
-  const [reviewNotice, setReviewNotice] = useState<Message | null>(null);
   const [componentFilterDraft, setComponentFilterDraft] =
     useState<ComponentCursorFilters>(DEFAULT_COMPONENT_FILTERS);
   const [componentFilters, setComponentFilters] =
@@ -554,8 +507,7 @@ export default function App() {
     view.kind !== "components" &&
     view.kind !== "hierarchy" &&
     view.kind !== "query" &&
-    view.kind !== "rag" &&
-    (view.kind !== "audit" || Boolean(selectedNode || selectedEdge));
+    view.kind !== "rag";
 
   const submitSearch = async (event: FormEvent) => {
     event.preventDefault();
@@ -585,12 +537,8 @@ export default function App() {
     setLoading(true);
     setError(null);
     setBudgetNotice(null);
-    setReviewNotice(null);
     setEvidence(null);
     setSelectedEdge(null);
-    if (!options.quality) {
-      setSelectedQualityEntity(null);
-    }
     try {
       const [entity, neighbors, groups] = await Promise.all([
         api.entity(identifier),
@@ -607,9 +555,6 @@ export default function App() {
       }
       setEntityDetail(entity);
       setSelectedNode(nodeFromEntity(entity));
-      if (options.quality) {
-        setSelectedQualityEntity(options.quality);
-      }
       setNeighborPage(neighbors);
       setNeighborGroups(groups);
       setGraph(localGraph(entity, neighbors));
@@ -739,8 +684,7 @@ export default function App() {
       setGraph(graphFromSubset(subset));
       setEntityDetail(null);
       setSelectedNode(null);
-      setSelectedQualityEntity(null);
-      setSelectedComponentId(null);
+        setSelectedComponentId(null);
       setNeighborPage(null);
       setView({
         kind: "community",
@@ -763,130 +707,6 @@ export default function App() {
     }
   };
 
-  const loadQualityPage = async (
-    cursor: string | null,
-    filters: QualityEntityFilters
-  ) => {
-    setLoading(true);
-    setError(null);
-    setBudgetNotice(null);
-    setReviewNotice(null);
-    setSelectedNode(null);
-    setSelectedEdge(null);
-    setSelectedQualityEntity(null);
-    setEntityDetail(null);
-    setNeighborPage(null);
-    setNeighborGroups(null);
-    setEvidence(null);
-    try {
-      const page = await api.qualityEntities(filters, cursor, 50);
-      setQualityPage(page);
-      setQualityCursor(cursor);
-      setView({
-        kind: "audit",
-        title: ["实体质量审计", "Entity quality audit"],
-        subtitle: [
-          `${formatNumber(page.total)} 个匹配实体 · 当前页 ${formatNumber(page.items.length)} 个`,
-          `Matching entities: ${formatNumber(page.total)} · On this page: ${formatNumber(page.items.length)}`
-        ]
-      });
-      setGraph({
-        nodes: page.items.map((item) => nodeFromEntity(item)),
-        edges: []
-      });
-    } catch (loadError) {
-      setError(failure("审计数据加载失败", "Could not load audit records", loadError));
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const openQualityAudit = async () => {
-    const applied = cloneQualityFilters(qualityFilterDraft);
-    setQualityFilters(applied);
-    setQualityCursorStack([]);
-    await loadQualityPage(null, applied);
-  };
-
-  const applyQualityFilters = async () => {
-    const applied = cloneQualityFilters(qualityFilterDraft);
-    setQualityFilters(applied);
-    setQualityCursorStack([]);
-    await loadQualityPage(null, applied);
-  };
-
-  const resetQualityFilters = async () => {
-    const reset = defaultQualityFilters();
-    setQualityFilterDraft(reset);
-    setQualityFilters(reset);
-    setQualityCursorStack([]);
-    await loadQualityPage(null, reset);
-  };
-
-  const nextQualityPage = async () => {
-    if (!qualityPage?.next_cursor) {
-      return;
-    }
-    setQualityCursorStack((current) => [...current, qualityCursor]);
-    await loadQualityPage(qualityPage.next_cursor, qualityFilters);
-  };
-
-  const previousQualityPage = async () => {
-    if (qualityCursorStack.length === 0) {
-      return;
-    }
-    const previous = qualityCursorStack[qualityCursorStack.length - 1];
-    setQualityCursorStack((current) => current.slice(0, -1));
-    await loadQualityPage(previous, qualityFilters);
-  };
-
-  const inspectQualityEntity = (entity: QualityEntity) => {
-    setSelectedQualityEntity(entity);
-    void loadEntity(entity.source_id, {
-      keepView: true,
-      quality: entity
-    });
-  };
-
-  const submitEntityReview = async (
-    payload: EntityReviewPayload,
-    adminToken: string
-  ) => {
-    if (!selectedQualityEntity) {
-      return;
-    }
-    setReviewing(true);
-    setError(null);
-    setReviewNotice(null);
-    try {
-      const updated = await api.reviewEntity(
-        selectedQualityEntity.source_id,
-        payload,
-        adminToken
-      );
-      const merged = {
-        ...selectedQualityEntity,
-        ...updated
-      };
-      setSelectedQualityEntity(merged);
-      setQualityPage((current) =>
-        current
-          ? {
-              ...current,
-              items: current.items.map((item) =>
-                item.id === merged.id ? merged : item
-              )
-            }
-          : current
-      );
-      setReviewNotice(["审核已保存。", "Review saved."]);
-    } catch (reviewError) {
-      setError(failure("审核提交失败", "Could not save the review", reviewError));
-    } finally {
-      setReviewing(false);
-    }
-  };
-
   const loadComponent = async (componentId: number) => {
     setLoading(true);
     setError(null);
@@ -894,7 +714,6 @@ export default function App() {
     setSelectedNode(null);
     setSelectedEdge(null);
     setEvidence(null);
-    setSelectedQualityEntity(null);
     setSelectedComponentId(componentId);
     try {
       const subset = await api.component(componentId, componentFilters.shards);
@@ -935,7 +754,6 @@ export default function App() {
     setBudgetNotice(null);
     setSelectedNode(null);
     setSelectedEdge(null);
-    setSelectedQualityEntity(null);
     setEntityDetail(null);
     setNeighborPage(null);
     try {
@@ -1003,7 +821,6 @@ export default function App() {
     setSelectedNode(null);
     setSelectedEdge(null);
     setEvidence(null);
-    setSelectedQualityEntity(null);
     setSelectedComponentId(null);
     try {
       const subset = await api.core(2);
@@ -1040,10 +857,8 @@ export default function App() {
     setSelectedNode(null);
     setSelectedEdge(null);
     setEvidence(null);
-    setSelectedQualityEntity(null);
     setSelectedComponentId(null);
     setComponentPage(null);
-    setReviewNotice(null);
     setBudgetNotice(null);
     setView(EMPTY_VIEW);
     if (overview) {
@@ -1061,8 +876,6 @@ export default function App() {
     setSelectedNode(null);
     setSelectedEdge(null);
     setEvidence(null);
-    setSelectedQualityEntity(null);
-    setReviewNotice(null);
     setError(null);
     setView(HIERARCHY_VIEW);
   };
@@ -1074,8 +887,6 @@ export default function App() {
     setSelectedNode(null);
     setSelectedEdge(null);
     setEvidence(null);
-    setSelectedQualityEntity(null);
-    setReviewNotice(null);
     setBudgetNotice(null);
     setError(null);
     setView(RAG_SEARCH_VIEW);
@@ -1088,8 +899,6 @@ export default function App() {
     setSelectedNode(null);
     setSelectedEdge(null);
     setEvidence(null);
-    setSelectedQualityEntity(null);
-    setReviewNotice(null);
     setBudgetNotice(null);
     setError(null);
     setView(QUERY_SUBGRAPH_VIEW);
@@ -1146,16 +955,6 @@ export default function App() {
     setEvidence(null);
     if (node.kind === "community" && node.community_id !== undefined) {
       void loadCommunity(node.community_id, node.label);
-      return;
-    }
-    const qualityEntity =
-      view.kind === "audit"
-        ? qualityPage?.items.find(
-            (item) => item.id === node.id || item.source_id === node.source_id
-          )
-        : undefined;
-    if (qualityEntity) {
-      inspectQualityEntity(qualityEntity);
       return;
     }
     void loadEntity(node.source_id || node.id);
@@ -1305,14 +1104,6 @@ export default function App() {
               <span className="nav-symbol nav-components" aria-hidden="true" />
               <span>{t("连通分量", "Components")}</span>
             </button>
-            <button
-              type="button"
-              aria-current={view.kind === "audit" ? "page" : undefined}
-              onClick={() => void openQualityAudit()}
-            >
-              <span className="nav-symbol nav-audit" aria-hidden="true" />
-              <span>{t("质量审计", "Audit")}</span>
-            </button>
           </div>
         </nav>
 
@@ -1373,51 +1164,6 @@ export default function App() {
               }
               requestToken={queryLaunch.token}
             />
-          )}
-          {view.kind === "audit" && (
-            <section className="cursor-session browse-panel">
-              <QualityFilterControls
-                draft={qualityFilterDraft}
-                loading={loading}
-                onChange={setQualityFilterDraft}
-                onApply={() => void applyQualityFilters()}
-                onReset={() => void resetQualityFilters()}
-              />
-              <div className="browse-results">
-                <div className="subsection-heading result-heading">
-                  <span>{t("审计结果", "Audit results")}</span>
-                  <small>
-                    {formatNumber(qualityPage?.items.length)} /{" "}
-                    {formatNumber(qualityPage?.total)}
-                  </small>
-                </div>
-                <QualityEntityList
-                  items={qualityPage?.items ?? []}
-                  selectedId={selectedQualityEntity?.id}
-                  onSelect={inspectQualityEntity}
-                />
-                {selectedQualityEntity && (
-                  <a className="selected-details-link" href="#object-inspector">{t("查看所选实体详情", "View selected entity")}</a>
-                )}
-                <div className="cursor-nav">
-                  <button
-                    type="button"
-                    onClick={() => void previousQualityPage()}
-                    disabled={loading || qualityCursorStack.length === 0}
-                  >
-                    {t("上一页", "Previous")}
-                  </button>
-                  <span>{t(`第 ${qualityCursorStack.length + 1} 页`, `Page ${qualityCursorStack.length + 1}`)}</span>
-                  <button
-                    type="button"
-                    onClick={() => void nextQualityPage()}
-                    disabled={loading || !qualityPage?.next_cursor}
-                  >
-                    {t("下一页", "Next")}
-                  </button>
-                </div>
-              </div>
-            </section>
           )}
 
           {view.kind === "components" && (
@@ -1526,7 +1272,7 @@ export default function App() {
                 {(selectedNode || selectedEdge) && <a href="#object-inspector">{t("查看详情", "View details")}</a>}
                 {overview && view.kind === "overview" && <span className="analysis-label">{t("分析版本", "Analysis version")} {overview.analysis_version}</span>}
               </div>
-              {budgetNotice && view.kind !== "audit" && (
+              {budgetNotice && (
                 <p className="budget-notice" role="status">{message(budgetNotice)}</p>
               )}
             </>
@@ -1538,11 +1284,6 @@ export default function App() {
             <h2>{t("对象详情", "Details")}</h2>
             {entityDetail && <span className="degree-badge">{t("度数", "Degree")} {formatNumber(entityDetail.degree)}</span>}
           </div>
-          {reviewNotice && (
-            <div className="review-success" role="status">
-              {message(reviewNotice)}
-            </div>
-          )}
           {view.kind === "hierarchy" && loading && (
             <p className="hierarchy-status" role="status">{t("正在加载实体或证据…", "Loading entity or evidence…")}</p>
           )}
@@ -1585,9 +1326,6 @@ export default function App() {
               <h3>{entityDetail.name}</h3>
               <p className="source-id">{entityDetail.source_id}</p>
               <p>{entityDetail.description || t("此实体暂无描述。", "This entity has no description.")}</p>
-              {selectedQualityEntity && (
-                <QualityEntityDetails entity={selectedQualityEntity} />
-              )}
               <div className="entity-facts">
                 <div><span>{t("分片", "Shards")}</span><strong>{entityDetail.source_shards.join(" · ") || "—"}</strong></div>
                 <div><span>{t("证据", "Evidence")}</span><strong>{formatNumber(entityDetail.evidence_count)}</strong></div>
@@ -1650,13 +1388,6 @@ export default function App() {
                   ))}
                 </section>
               )}
-              {selectedQualityEntity && (
-                <EntityReviewForm
-                  entity={selectedQualityEntity}
-                  submitting={reviewing}
-                  onSubmit={submitEntityReview}
-                />
-              )}
             </article>
           )}
 
@@ -1668,9 +1399,6 @@ export default function App() {
                 <div><span>{t("度数", "Degree")}</span><strong>{formatNumber(selectedNode.degree)}</strong></div>
                 <div><span>{t("分片", "Shards")}</span><strong>{selectedNode.source_shards?.join(" · ") || "—"}</strong></div>
               </div>
-              {selectedQualityEntity && (
-                <QualityEntityDetails entity={selectedQualityEntity} />
-              )}
             </article>
           )}
 
