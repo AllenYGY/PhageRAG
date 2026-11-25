@@ -1,6 +1,7 @@
 import { FormEvent, useEffect, useMemo, useState } from "react";
 
 import { api, summarizeMetrics } from "./api";
+import { ComponentsExplorer } from "./components/ComponentsExplorer";
 import { DocumentViewerModal } from "./components/DocumentViewerModal";
 import { GraphCanvas } from "./components/GraphCanvas";
 import { HierarchyBrowser } from "./components/HierarchyBrowser";
@@ -8,16 +9,9 @@ import { MarkdownRenderer } from "./components/MarkdownRenderer";
 import { QuerySubgraph } from "./components/QuerySubgraph";
 import { RagSearchPanel } from "./components/RagSearchPanel";
 import { TopologyOverviewPanel } from "./components/TopologyOverviewPanel";
-import {
-  ComponentCursorList,
-  ComponentFilterControls
-} from "./components/QualityControls";
 import { useLocale } from "./locale";
 import type { Message } from "./locale";
 import type {
-  ComponentCursorFilters,
-  ComponentCursorPage,
-  ComponentCursorSummary,
   DocumentLookupTarget,
   EntityDetail,
   EntitySummary,
@@ -99,12 +93,6 @@ const RAG_SEARCH_VIEW: CurrentView = {
 function knownGraphVersion(value: string | undefined): string | undefined {
   return value && !["unknown", "unavailable", "unpublished"].includes(value) ? value : undefined;
 }
-
-const DEFAULT_COMPONENT_FILTERS: ComponentCursorFilters = {
-  min_nodes: 1,
-  max_nodes: 100,
-  shards: []
-};
 
 function failure(zh: string, en: string, error: unknown): Message {
   return error instanceof Error
@@ -309,20 +297,6 @@ export default function App() {
   const [evidence, setEvidence] = useState<EvidencePage | null>(null);
   const [evidenceTitle, setEvidenceTitle] = useState<Message>(["", ""]);
   const [activeDocument, setActiveDocument] = useState<DocumentLookupTarget | null>(null);
-  const [componentFilterDraft, setComponentFilterDraft] =
-    useState<ComponentCursorFilters>(DEFAULT_COMPONENT_FILTERS);
-  const [componentFilters, setComponentFilters] =
-    useState<ComponentCursorFilters>(DEFAULT_COMPONENT_FILTERS);
-  const [componentPage, setComponentPage] = useState<ComponentCursorPage | null>(
-    null
-  );
-  const [componentCursor, setComponentCursor] = useState<string | null>(null);
-  const [componentCursorStack, setComponentCursorStack] = useState<
-    Array<string | null>
-  >([]);
-  const [selectedComponentId, setSelectedComponentId] = useState<number | null>(
-    null
-  );
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<Message | null>(null);
   const [budgetNotice, setBudgetNotice] = useState<Message | null>(null);
@@ -688,8 +662,7 @@ export default function App() {
       setGraph(graphFromSubset(subset));
       setEntityDetail(null);
       setSelectedNode(null);
-        setSelectedComponentId(null);
-      setNeighborPage(null);
+          setNeighborPage(null);
       setView({
         kind: "community",
         title: communityTitle(communityId, label),
@@ -711,111 +684,22 @@ export default function App() {
     }
   };
 
-  const loadComponent = async (componentId: number) => {
-    setLoading(true);
-    setError(null);
-    setBudgetNotice(null);
-    setSelectedNode(null);
-    setSelectedEdge(null);
-    setEvidence(null);
-    setSelectedComponentId(componentId);
-    try {
-      const subset = await api.component(componentId, componentFilters.shards);
-      const shardScope = componentFilters.shards.join(", ");
-      const shown = formatNumber(subset.nodes.length);
-      setGraph(graphFromSubset(subset));
-      setTypeFilter("");
-      setShardFilter("");
-      setEntityDetail(null);
-      setNeighborPage(null);
-      setView({
-        kind: "component",
-        title: [`连通分量 ${componentId}`, `Component ${componentId}`],
-        subtitle: shardScope
-          ? [`来源分片 ${shardScope} · 首批 ${shown} 个实体`, `Source shards ${shardScope} · First ${shown} entities`]
-          : [`首批 ${shown} 个实体`, `First ${shown} entities`]
-      });
-      if (subset.truncated) {
-        setBudgetNotice([
-          "该连通分量超过画布上限，当前显示优先选出的代表节点和边。",
-          "This component exceeds the canvas limit. Showing its highest-priority representative nodes and edges."
-        ]);
-      }
-    } catch (loadError) {
-      setError(failure("连通分量加载失败", "Could not load the component", loadError));
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const loadComponentPage = async (
-    cursor: string | null,
-    filters: ComponentCursorFilters,
-    cursorStack = componentCursorStack
-  ) => {
-    setLoading(true);
+  const openComponentIndex = () => {
     setError(null);
     setBudgetNotice(null);
     setSelectedNode(null);
     setSelectedEdge(null);
     setEntityDetail(null);
     setNeighborPage(null);
-    try {
-      const page = await api.componentIndex(filters, cursor, 50);
-      setComponentPage(page);
-      setComponentFilters({ ...filters, ...page.filters });
-      setComponentCursor(cursor);
-      setComponentCursorStack(cursorStack);
-      setSelectedComponentId(null);
-      setGraph({ nodes: [], edges: [] });
-      setView({
-        kind: "components",
-        title: ["连通分量索引", "Connected component index"],
-        subtitle: [
-          `${formatNumber(page.total)} 个匹配分量 · 当前页 ${formatNumber(page.items.length)} 个`,
-          `Matching components: ${formatNumber(page.total)} · On this page: ${formatNumber(page.items.length)}`
-        ]
-      });
-    } catch (loadError) {
-      setError(failure("组件列表加载失败", "Could not load the component index", loadError));
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const openComponentIndex = async () => {
-    await loadComponentPage(null, componentFilterDraft, []);
-  };
-
-  const resetComponentFilters = async () => {
-    const reset = {
-      ...DEFAULT_COMPONENT_FILTERS,
-      shards: [] as string[]
-    };
-    setComponentFilterDraft(reset);
-    await loadComponentPage(null, reset, []);
-  };
-
-  const nextComponentPage = async () => {
-    if (!componentPage?.next_cursor) {
-      return;
-    }
-    await loadComponentPage(componentPage.next_cursor, componentFilters, [
-      ...componentCursorStack,
-      componentCursor
-    ]);
-  };
-
-  const previousComponentPage = async () => {
-    if (componentCursorStack.length === 0) {
-      return;
-    }
-    const previous = componentCursorStack[componentCursorStack.length - 1];
-    await loadComponentPage(previous, componentFilters, componentCursorStack.slice(0, -1));
-  };
-
-  const selectComponent = (component: ComponentCursorSummary) => {
-    void loadComponent(component.component_id);
+    setEvidence(null);
+    setView({
+      kind: "components",
+      title: ["连通分量工作台", "Connected components"],
+      subtitle: [
+        "按规模分桶浏览知识岛与主干分量，点击左侧卡片即可在右侧实时预览子图与原文证据。",
+        "Browse knowledge islands and the giant component by size. Select any component on the left to inspect its subgraph and evidence on the right."
+      ]
+    });
   };
 
   const loadCoreSkeleton = async () => {
@@ -825,7 +709,6 @@ export default function App() {
     setSelectedNode(null);
     setSelectedEdge(null);
     setEvidence(null);
-    setSelectedComponentId(null);
     try {
       const subset = await api.core(2);
       setGraph(graphFromSubset(subset));
@@ -861,8 +744,6 @@ export default function App() {
     setSelectedNode(null);
     setSelectedEdge(null);
     setEvidence(null);
-    setSelectedComponentId(null);
-    setComponentPage(null);
     setBudgetNotice(null);
     setView(EMPTY_VIEW);
     if (overview) {
@@ -1053,7 +934,10 @@ export default function App() {
 
       <div
         className={
-          view.kind === "overview" || view.kind === "query" || view.kind === "rag"
+          view.kind === "overview" ||
+          view.kind === "query" ||
+          view.kind === "rag" ||
+          view.kind === "components"
             ? "workspace query-subgraph-workspace"
             : "workspace"
         }
@@ -1102,8 +986,8 @@ export default function App() {
             </button>
             <button
               type="button"
-              aria-current={view.kind === "components" || view.kind === "component" ? "page" : undefined}
-              onClick={() => void openComponentIndex()}
+              aria-current={view.kind === "components" ? "page" : undefined}
+              onClick={openComponentIndex}
             >
               <span className="nav-symbol nav-components" aria-hidden="true" />
               <span>{t("连通分量", "Components")}</span>
@@ -1114,8 +998,6 @@ export default function App() {
         <main className="map-column" id="graph-workspace" tabIndex={-1} aria-labelledby="view-heading">
           {view.kind === "entity" || view.kind === "community" ? (
             <button className="back-link" type="button" onClick={returnOverview}>{t("返回社区总览", "Back to overview")}</button>
-          ) : view.kind === "component" ? (
-            <button className="back-link" type="button" onClick={() => void loadComponentPage(componentCursor, componentFilters)}>{t("返回分量列表", "Back to component index")}</button>
           ) : null}
           <div className="map-heading">
             <div>
@@ -1173,46 +1055,10 @@ export default function App() {
           )}
 
           {view.kind === "components" && (
-            <section className="cursor-session browse-panel">
-              <ComponentFilterControls
-                draft={componentFilterDraft}
-                loading={loading}
-                onChange={setComponentFilterDraft}
-                onApply={() => void openComponentIndex()}
-                onReset={() => void resetComponentFilters()}
-              />
-              <div className="browse-results">
-                <div className="subsection-heading result-heading">
-                  <span>{t("分量结果", "Component results")}</span>
-                  <small>
-                    {formatNumber(componentPage?.items.length)} /{" "}
-                    {formatNumber(componentPage?.total)}
-                  </small>
-                </div>
-                <ComponentCursorList
-                  items={componentPage?.items ?? []}
-                  selectedId={selectedComponentId}
-                  onSelect={selectComponent}
-                />
-                <div className="cursor-nav">
-                  <button
-                    type="button"
-                    onClick={() => void previousComponentPage()}
-                    disabled={loading || componentCursorStack.length === 0}
-                  >
-                    {t("上一页", "Previous")}
-                  </button>
-                  <span>{t(`第 ${componentCursorStack.length + 1} 页`, `Page ${componentCursorStack.length + 1}`)}</span>
-                  <button
-                    type="button"
-                    onClick={() => void nextComponentPage()}
-                    disabled={loading || !componentPage?.next_cursor}
-                  >
-                    {t("下一页", "Next")}
-                  </button>
-                </div>
-              </div>
-            </section>
+            <ComponentsExplorer
+              onOpenDocument={setActiveDocument}
+              onOpenHierarchy={openHierarchy}
+            />
           )}
           {showGraph && (
             <>
