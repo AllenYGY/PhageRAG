@@ -132,6 +132,7 @@ export function QuerySubgraph({
   const [evidenceLoadingMore, setEvidenceLoadingMore] = useState(false);
   const [expansionNotice, setExpansionNotice] = useState<Message | null>(null);
   const [expanding, setExpanding] = useState(false);
+  const [entityFilter, setEntityFilter] = useState("");
   const controllerRef = useRef<AbortController | null>(null);
   const detailControllerRef = useRef<AbortController | null>(null);
   const expansionControllerRef = useRef<AbortController | null>(null);
@@ -818,102 +819,161 @@ export function QuerySubgraph({
             </aside>
           </div>
 
-          <section className="query-data-card" aria-labelledby="query-nodes-heading">
-            <div className="query-data-heading">
-              <div>
-                <h2 id="query-nodes-heading">{t("节点", "Nodes")}</h2>
-                <p>{t("按查询相关性排序。选择节点即可查看详情与原文。", "Ranked by query relevance. Select a node to inspect details and source text.")}</p>
-              </div>
-              <span>{formatNumber(result.nodes.length)}</span>
-            </div>
-            <div className="query-table-scroll" tabIndex={0} aria-label={t("节点结果表", "Node result table")}>
-              <table className="query-result-table query-node-table">
-                <caption className="sr-only">{t("查询子图节点结果", "Query subgraph node results")}</caption>
-                <thead>
-                  <tr>
-                    <th scope="col">{t("排名", "Rank")}</th>
-                    <th scope="col">{t("实体", "Entity")}</th>
-                    <th scope="col">{t("类型与分片", "Type and shards")}</th>
-                    <th scope="col">{t("度数", "Degree")}</th>
-                    <th scope="col">{t("证据", "Evidence")}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {result.nodes.map((node) => (
-                    <tr className={node.id === selectedNodeId ? "is-selected" : undefined} key={node.id}>
-                      <td><span className="query-rank">{formatNumber(node.rank)}</span></td>
-                      <td>
-                        <button type="button" className="query-object-button" onClick={() => selectNode(node)}>
-                          <strong>{node.name || node.source_id || node.id}</strong>
-                          <code>{node.source_id || node.id}</code>
-                        </button>
-                      </td>
-                      <td>
-                        <div className="query-type-value">
-                          <span>{node.entity_type || t("未分类实体", "Unclassified entity")}</span>
-                          <div className="query-shard-list">
-                            {node.source_shards.length > 0
-                              ? node.source_shards.map((shard) => <span key={shard}>{shard}</span>)
-                              : <span className="query-no-value">—</span>}
-                          </div>
-                        </div>
-                      </td>
-                      <td className="query-number-cell">{formatNumber(node.degree)}</td>
-                      <td className="query-number-cell">{formatNumber(node.evidence_count)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </section>
-
-          <section className="query-data-card" aria-labelledby="query-edges-heading">
-            <div className="query-data-heading">
-              <div>
-                <h2 id="query-edges-heading">{t("关系", "Relationships")}</h2>
-                <p>{t("每个关系都显示无向端点、描述、来源分片和独立的关系证据数。", "Each relationship shows undirected endpoints, its description, source shards, and its own evidence count.")}</p>
-              </div>
-              <span>{formatNumber(result.edges.length)}</span>
-            </div>
-            {result.edges.length > 0 ? (
-              <div className="query-table-scroll" tabIndex={0} aria-label={t("关系结果表", "Relationship result table")}>
-                <table className="query-result-table query-edge-table">
-                  <caption className="sr-only">{t("查询子图关系结果", "Query subgraph relationship results")}</caption>
-                  <thead>
-                    <tr>
-                      <th scope="col">{t("排名", "Rank")}</th>
-                      <th scope="col">{t("关系", "Relationship")}</th>
-                      <th scope="col">{t("端点", "Endpoints")}</th>
-                      <th scope="col">{t("证据", "Evidence")}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {result.edges.map((edge) => (
-                      <tr className={edge.edge_key === selectedEdgeId ? "is-selected" : undefined} key={edge.edge_key}>
-                        <td><span className="query-rank">{formatNumber(edge.rank)}</span></td>
-                        <td>
-                          <button type="button" className="query-object-button" onClick={() => selectEdge(edge)}>
-                            <strong>{compactRelationLabel(edge.description) || t("未描述关系", "Unlabelled relationship")}</strong>
-                            <code>{edge.edge_key}</code>
-                          </button>
-                        </td>
-                        <td>
-                          <div className="query-endpoints">
-                            <strong>{edgeEndpoint(edge.start_id)}</strong>
-                            <span aria-hidden="true">—</span>
-                            <strong>{edgeEndpoint(edge.end_id)}</strong>
-                          </div>
-                        </td>
-                        <td className="query-number-cell">{formatNumber(edge.evidence_count)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            ) : (
-              <p className="query-table-empty">{t("当前预算内没有关系。", "No relationships were returned within the current budget.")}</p>
+          <div className="query-entity-filter-bar" role="search" aria-label={t("筛选当前子图实体", "Filter entities in this subgraph")}>
+            <input
+              type="search"
+              value={entityFilter}
+              onChange={(event) => setEntityFilter(event.target.value)}
+              placeholder={t(
+                "搜索当前子图中的实体名称、类型或分片…",
+                "Search entities by name, ID, type, or shard..."
+              )}
+            />
+            {entityFilter.trim() && (
+              <button type="button" onClick={() => setEntityFilter("")}>
+                {t("清除筛选", "Clear")}
+              </button>
             )}
-          </section>
+          </div>
+
+          {(() => {
+            const needle = entityFilter.trim().toLowerCase();
+            const filteredNodes = needle
+              ? result.nodes.filter(
+                  (node) =>
+                    (node.name || "").toLowerCase().includes(needle) ||
+                    (node.source_id || "").toLowerCase().includes(needle) ||
+                    (node.entity_type || "").toLowerCase().includes(needle) ||
+                    node.source_shards.some((s) => s.toLowerCase().includes(needle))
+                )
+              : result.nodes;
+            const matchedNodeIds = new Set(filteredNodes.map((n) => n.id));
+            const filteredEdges = needle
+              ? result.edges.filter(
+                  (edge) =>
+                    matchedNodeIds.has(edge.start_id) ||
+                    matchedNodeIds.has(edge.end_id) ||
+                    (edge.description || "").toLowerCase().includes(needle)
+                )
+              : result.edges;
+
+            return (
+              <div className="query-tables-grid">
+                <section className="query-data-card" aria-labelledby="query-nodes-heading">
+                  <div className="query-data-heading">
+                    <div>
+                      <h2 id="query-nodes-heading">{t("节点", "Nodes")}</h2>
+                      <p>{t("按查询相关性排序。选择节点即可查看详情与原文。", "Ranked by query relevance. Select a node to inspect details and source text.")}</p>
+                    </div>
+                    <span>
+                      {needle
+                        ? `${formatNumber(filteredNodes.length)} / ${formatNumber(result.nodes.length)}`
+                        : formatNumber(result.nodes.length)}
+                    </span>
+                  </div>
+                  {filteredNodes.length > 0 ? (
+                    <div className="query-table-scroll" tabIndex={0} aria-label={t("节点结果表", "Node result table")}>
+                      <table className="query-result-table query-node-table">
+                        <caption className="sr-only">{t("查询子图节点结果", "Query subgraph node results")}</caption>
+                        <thead>
+                          <tr>
+                            <th scope="col">{t("排名", "Rank")}</th>
+                            <th scope="col">{t("实体", "Entity")}</th>
+                            <th scope="col">{t("类型与分片", "Type and shards")}</th>
+                            <th scope="col">{t("度数", "Degree")}</th>
+                            <th scope="col">{t("证据", "Evidence")}</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {filteredNodes.map((node) => (
+                            <tr className={node.id === selectedNodeId ? "is-selected" : undefined} key={node.id}>
+                              <td><span className="query-rank">{formatNumber(node.rank)}</span></td>
+                              <td>
+                                <button type="button" className="query-object-button" onClick={() => selectNode(node)}>
+                                  <strong>{node.name || node.source_id || node.id}</strong>
+                                  <code>{node.source_id || node.id}</code>
+                                </button>
+                              </td>
+                              <td>
+                                <div className="query-type-value">
+                                  <span>{node.entity_type || t("未分类实体", "Unclassified entity")}</span>
+                                  <div className="query-shard-list">
+                                    {node.source_shards.length > 0
+                                      ? node.source_shards.map((shard) => <span key={shard}>{shard}</span>)
+                                      : <span className="query-no-value">—</span>}
+                                  </div>
+                                </div>
+                              </td>
+                              <td className="query-number-cell">{formatNumber(node.degree)}</td>
+                              <td className="query-number-cell">{formatNumber(node.evidence_count)}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  ) : (
+                    <p className="query-table-empty">{t("没有匹配当前搜索词的实体。", "No entities match the current filter.")}</p>
+                  )}
+                </section>
+
+                <section className="query-data-card" aria-labelledby="query-edges-heading">
+                  <div className="query-data-heading">
+                    <div>
+                      <h2 id="query-edges-heading">{t("关系", "Relationships")}</h2>
+                      <p>{t("每个关系都显示无向端点、描述、来源分片和独立的关系证据数。", "Each relationship shows undirected endpoints, its description, source shards, and its own evidence count.")}</p>
+                    </div>
+                    <span>
+                      {needle
+                        ? `${formatNumber(filteredEdges.length)} / ${formatNumber(result.edges.length)}`
+                        : formatNumber(result.edges.length)}
+                    </span>
+                  </div>
+                  {filteredEdges.length > 0 ? (
+                    <div className="query-table-scroll" tabIndex={0} aria-label={t("关系结果表", "Relationship result table")}>
+                      <table className="query-result-table query-edge-table">
+                        <caption className="sr-only">{t("查询子图关系结果", "Query subgraph relationship results")}</caption>
+                        <thead>
+                          <tr>
+                            <th scope="col">{t("排名", "Rank")}</th>
+                            <th scope="col">{t("关系", "Relationship")}</th>
+                            <th scope="col">{t("端点", "Endpoints")}</th>
+                            <th scope="col">{t("证据", "Evidence")}</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {filteredEdges.map((edge) => (
+                            <tr className={edge.edge_key === selectedEdgeId ? "is-selected" : undefined} key={edge.edge_key}>
+                              <td><span className="query-rank">{formatNumber(edge.rank)}</span></td>
+                              <td>
+                                <button type="button" className="query-object-button" onClick={() => selectEdge(edge)}>
+                                  <strong>{compactRelationLabel(edge.description) || t("未描述关系", "Unlabelled relationship")}</strong>
+                                  <code>{edge.edge_key}</code>
+                                </button>
+                              </td>
+                              <td>
+                                <div className="query-endpoints">
+                                  <strong>{edgeEndpoint(edge.start_id)}</strong>
+                                  <span aria-hidden="true">—</span>
+                                  <strong>{edgeEndpoint(edge.end_id)}</strong>
+                                </div>
+                              </td>
+                              <td className="query-number-cell">{formatNumber(edge.evidence_count)}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  ) : (
+                    <p className="query-table-empty">
+                      {needle
+                        ? t("没有匹配当前搜索词的关系。", "No relationships match the current filter.")
+                        : t("当前预算内没有关系。", "No relationships were returned within the current budget.")}
+                    </p>
+                  )}
+                </section>
+              </div>
+            );
+          })()}
         </>
       )}
     </div>
