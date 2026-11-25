@@ -75,11 +75,12 @@ function cameraMotion() {
   return { duration: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 180 };
 }
 
-function nodeSize(node: GraphNode, isFocus: boolean): number {
+function nodeSize(node: GraphNode, isFocus: boolean, totalNodes = 50): number {
   if (node.kind === "community") {
-    return Math.min(15, 6 + Math.log10(Math.max(10, node.nodes || 10)) * 1.65);
+    return Math.min(15, 6.5 + Math.log10(Math.max(10, node.nodes || 10)) * 1.65);
   }
-  return Math.min(16, 5.5 + Math.log2(Math.max(1, node.degree || 1)) * 1.45) + (isFocus ? 2.5 : 0);
+  const base = totalNodes <= 45 ? 8 : 5.5;
+  return Math.min(18, base + Math.log2(Math.max(1, node.degree || 1)) * 1.65) + (isFocus ? 3 : 0);
 }
 
 function edgeSize(edge: GraphEdge): number {
@@ -229,7 +230,7 @@ export function GraphCanvas({
           : nodes.length <= 10
             ? "visible"
             : "auto",
-        size: nodeSize(node, isFocus),
+        size: nodeSize(node, isFocus, nodes.length),
         color:
           node.kind === "community"
             ? entityTypeColor("community")
@@ -418,7 +419,7 @@ export function GraphCanvas({
     const effectiveWide = Math.min(dataAspect, containerAspect);
     const fitRatio =
       !compact && nodes.length > 3 && effectiveWide > 1.15
-        ? Math.max(0.42, 1.08 / effectiveWide)
+        ? Math.max(nodes.length <= 45 ? 0.62 : 0.45, 1.14 / effectiveWide)
         : 1;
     fitRatioRef.current = fitRatio;
 

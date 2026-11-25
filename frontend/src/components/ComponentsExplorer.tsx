@@ -71,18 +71,22 @@ function graphFromSubset(subset: GraphSubset): { nodes: GraphNode[]; edges: Grap
     x: typeof node.x === "number" ? node.x : undefined,
     y: typeof node.y === "number" ? node.y : undefined
   }));
-  const edges: GraphEdge[] = subset.edges.map((edge, idx) => ({
-    id: String(edge.edge_key || `${edge.start_id}-${edge.end_id}-${idx}`),
-    source: String(edge.start_id || ""),
-    target: String(edge.end_id || ""),
-    label: String(edge.description || ""),
-    description: String(edge.description || ""),
-    occurrence_count: Number(edge.occurrence_count || 0),
-    evidence_count: Number(edge.evidence_count || 0),
-    source_shards: Array.isArray(edge.relationship_source_shards)
-      ? edge.relationship_source_shards.map(String)
-      : []
-  }));
+  const edges: GraphEdge[] = subset.edges.map((edge, idx) => {
+    const source = String(edge.source || edge.start_id || "");
+    const target = String(edge.target || edge.end_id || "");
+    return {
+      id: String(edge.id || edge.edge_key || `${source}-${target}-${idx}`),
+      source,
+      target,
+      label: String(edge.description || ""),
+      description: String(edge.description || ""),
+      occurrence_count: Number(edge.occurrence_count || 0),
+      evidence_count: Number(edge.evidence_count || 0),
+      source_shards: Array.isArray(edge.relationship_source_shards)
+        ? edge.relationship_source_shards.map(String)
+        : []
+    };
+  });
   return { nodes, edges };
 }
 
@@ -454,6 +458,7 @@ export function ComponentsExplorer({ onOpenDocument, onOpenHierarchy }: Props) {
               <GraphCanvas
                 nodes={graph.nodes}
                 edges={graph.edges}
+                focusId={graph.nodes[0]?.id}
                 selectedNodeId={selectedNode?.id}
                 selectedEdgeId={selectedEdge?.id}
                 onNodeClick={(n) => void handleNodeClick(n)}
