@@ -31,6 +31,7 @@ Upstream LightRAG shard storage remains read-only and untouched; PhageRAG serves
 ```text
 src/lightrag_graph_platform/   Snapshots, streaming ETL, DuckDB ledger, Neo4j store, FastAPI API, analytics, CLI
 frontend/                      React 19 + Sigma.js 4 + Graphology interactive workbench
+scripts/ingest/                Upstream LightRAG 8-shard deduplication, ingestion, scan, and retry scripts
 scripts/gateway/               Optimized multi-shard RAG query gateway (SSE + cache) & auto-RAM shard launcher
 scripts/deployment/            Container healthcheck, var-init, alias recovery, and benchmark scripts
 tests/                         Unit, replay, budget, and API contract tests
