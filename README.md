@@ -31,6 +31,7 @@ Upstream LightRAG shard storage remains read-only and untouched; PhageRAG serves
 ```text
 src/lightrag_graph_platform/   Snapshots, streaming ETL, DuckDB ledger, Neo4j store, FastAPI API, analytics, CLI
 frontend/                      React 19 + Sigma.js 4 + Graphology interactive workbench
+scripts/pipeline/              End-to-end Markdown -> LightRAG -> cleaned Neo4j KG pipeline script
 scripts/ingest/                Upstream LightRAG 8-shard deduplication, ingestion, scan, and retry scripts
 scripts/gateway/               Optimized multi-shard RAG query gateway (SSE + cache) & auto-RAM shard launcher
 scripts/deployment/            Container healthcheck, var-init, alias recovery, and benchmark scripts
@@ -73,6 +74,29 @@ uv run kgctl serve --host 127.0.0.1 --port 9680
 ```
 
 For production containerized deployment, no host Python installation is required. The `api` image bundles both the FastAPI backend and the compiled frontend (`0.0.0.0:9680` inside the container, published to `127.0.0.1:${LGP_API_PORT:-9680}` on the host).
+
+---
+
+## End-to-End Pipeline (`Markdown → Knowledge Graph`)
+
+To go from a folder of raw `.md` papers all the way to a cleaned, published Neo4j Knowledge Graph and Web UI in one command:
+
+```bash
+# 1. Install PhageRAG + upstream LightRAG ingestion dependencies (lightrag-hku[api], openai)
+uv sync --extra ingest
+# (or: pip install -e ".[ingest]")
+
+# 2. Configure Neo4j password and LLM/Embedding API keys in .env
+cp .env.example .env
+
+# 3. Run the full pipeline (Markdown -> LightRAG shards -> prune-noise -> Neo4j -> analytics -> Web API)
+./scripts/pipeline/md_to_kg.sh \
+  --input-dir /path/to/markdown_papers \
+  --shards 4 \
+  --graph-version clean-v1
+```
+
+If you already have populated LightRAG shards under `./shards/rag_storage_shard_*`, pass `--skip-ingest` to jump straight to the Neo4j graph build, noise cleaning, and analytics stages.
 
 ---
 
